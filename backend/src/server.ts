@@ -1,8 +1,14 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import { connectDb } from './db/connectDb';
 
 dotenv.config();
+
+connectDb().catch((err) => {
+  console.error('Mongo connection error:', err);
+  process.exit(1);
+});
 
 const app = express();
 app.use(cors());
