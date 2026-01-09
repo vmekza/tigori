@@ -1,0 +1,15 @@
+# node
+node_modules
+.env
+.env.*
+
+# expo
+frontend/.expo
+frontend/dist
+frontend/web-build
+
+# logs
+*.log
+
+# mac
+.DS_Store
