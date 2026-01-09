@@ -18,3 +18,5 @@ frontend/web-build
 
 # mac
 .DS_Store
+
+.vscode/
