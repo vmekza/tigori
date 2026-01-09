@@ -1,0 +1,8 @@
+{
+  "name": "tigori",
+  "private": true,
+  "scripts": {
+    "dev:frontend": "cd frontend && npm run start",
+    "dev:backend": "cd backend && npm run dev"
+  }
+}
