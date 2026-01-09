@@ -1,4 +1,4 @@
-import { Schema, model } from 'mongoose';
+import mongoose, { Schema } from 'mongoose';
 
 const TeamSchema = new Schema(
   {
@@ -37,4 +37,4 @@ const TeamSchema = new Schema(
   { timestamps: true }
 );
 
-export const Team = model('Team', TeamSchema);
+export const Team = mongoose.models.Team || mongoose.model('Team', TeamSchema);
