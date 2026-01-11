@@ -1,6 +1,14 @@
-import mongoose, { Schema } from 'mongoose';
+import mongoose, { Schema, type HydratedDocument, type Model } from 'mongoose';
 
-const CoachSchema = new Schema(
+export type CoachAttrs = {
+  email: string;
+  passwordHash: string;
+  name?: string;
+};
+
+export type CoachDoc = HydratedDocument<CoachAttrs>;
+
+const CoachSchema = new Schema<CoachAttrs>(
   {
     email: {
       type: String,
@@ -9,20 +17,12 @@ const CoachSchema = new Schema(
       lowercase: true,
       trim: true,
     },
-    passwordHash: {
-      type: String,
-      required: true,
-    },
-
-    name: {
-      type: String,
-      trim: true,
-      minlength: 2,
-      maxlength: 60,
-    },
+    passwordHash: { type: String, required: true },
+    name: { type: String, trim: true, minlength: 2, maxlength: 60 },
   },
   { timestamps: true }
 );
 
-export const Coach =
-  mongoose.models.Coach || mongoose.model('Coach', CoachSchema);
+export const Coach: Model<CoachAttrs> =
+  (mongoose.models.Coach as Model<CoachAttrs>) ||
+  mongoose.model<CoachAttrs>('Coach', CoachSchema);

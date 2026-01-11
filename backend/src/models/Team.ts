@@ -1,6 +1,21 @@
-import mongoose, { Schema } from 'mongoose';
+import mongoose, {
+  Schema,
+  Types,
+  type Model,
+  type HydratedDocument,
+} from 'mongoose';
 
-const TeamSchema = new Schema(
+export type TeamAttrs = {
+  coachId: Types.ObjectId;
+  name: string;
+  sport: string;
+  ageGroup?: string;
+  joinCode: string;
+};
+
+export type TeamDoc = HydratedDocument<TeamAttrs>;
+
+const TeamSchema = new Schema<TeamAttrs>(
   {
     coachId: {
       type: Schema.Types.ObjectId,
@@ -8,24 +23,9 @@ const TeamSchema = new Schema(
       required: true,
       index: true,
     },
-    name: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-
-    sport: {
-      type: String,
-      required: true,
-      trim: true,
-      default: 'ice_hockey',
-    },
-
-    ageGroup: {
-      type: String,
-      trim: true,
-    },
-
+    name: { type: String, required: true, trim: true },
+    sport: { type: String, required: true, trim: true, default: 'ice_hockey' },
+    ageGroup: { type: String, trim: true },
     joinCode: {
       type: String,
       required: true,
@@ -37,4 +37,6 @@ const TeamSchema = new Schema(
   { timestamps: true }
 );
 
-export const Team = mongoose.models.Team || mongoose.model('Team', TeamSchema);
+export const Team: Model<TeamAttrs> =
+  (mongoose.models.Team as Model<TeamAttrs>) ||
+  mongoose.model<TeamAttrs>('Team', TeamSchema);
