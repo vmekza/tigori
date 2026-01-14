@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { Team } from '../models/Team';
 
 export async function connectDb() {
   const uri = process.env.MONGO_URI;
@@ -6,4 +7,6 @@ export async function connectDb() {
 
   await mongoose.connect(uri);
   console.log('Mongo connected');
+  await Team.syncIndexes();
+  console.log('Indexes synced');
 }

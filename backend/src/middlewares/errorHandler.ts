@@ -1,15 +1,21 @@
-import type { Request, Response, NextFunction } from 'express';
+import { Request, Response, NextFunction } from 'express';
+import { logEvent } from '../utils/logger';
 
 export function errorHandler(
   err: any,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction
 ) {
+  logEvent('error', 'api_request_failed', {
+    method: req.method,
+    path: req.path,
+    message: err?.message ?? 'Unknown error',
+  });
+
   console.error(err);
 
-  const status = err.statusCode ?? 500;
-  const message = err.message ?? 'Internal Server Error';
-
-  res.status(status).json({ error: message });
+  return res.status(500).json({
+    error: err?.message ?? 'Internal server error',
+  });
 }
