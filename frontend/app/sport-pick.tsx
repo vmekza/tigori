@@ -113,8 +113,18 @@ export default function SportPickScreen() {
           onPress={() => {
             if (!selected) return;
 
+            // Only hockey
+            if (selected === 'hockey') {
+              router.push({
+                pathname: '/role-pick',
+                params: { sport: selected },
+              });
+              return;
+            }
+
+            // Other sports
             router.push({
-              pathname: '/role-pick',
+              pathname: '/arena-under-construction',
               params: { sport: selected },
             });
           }}

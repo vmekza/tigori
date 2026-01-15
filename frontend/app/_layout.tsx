@@ -19,7 +19,7 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
+      <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name='sport-pick' options={{ headerShown: false }} />
         <Stack.Screen name='role-pick' options={{ headerShown: false }} />
       </Stack>
