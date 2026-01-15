@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { AppText } from '@/components/ui/AppText';
 
 type SportKey = 'basketball' | 'football' | 'hockey' | 'volleyball';
 
@@ -66,13 +67,16 @@ export default function SportPickScreen() {
       )}
 
       <View className='pt-20 px-8'>
-        <Text className='text-4xl font-extrabold tracking-tight'>
+        <AppText
+          weight='semibold'
+          className='text-4xl font-extrabold tracking-tight'
+        >
           CHOOSE YOUR ARENA{'\n'}TO BEGIN.
-        </Text>
+        </AppText>
 
-        <Text className='mt-10 text-xl font-semibold'>
+        <AppText weight='medium' className='mt-10 text-xl font-semibold'>
           TIGORI will be tailored to your sport.
-        </Text>
+        </AppText>
       </View>
 
       {selectedImage && (
@@ -98,7 +102,9 @@ export default function SportPickScreen() {
                 }}
               >
                 <View className='py-5 items-center'>
-                  <Text className='text-lg font-semibold'>{s.label}</Text>
+                  <AppText weight='medium' className='text-lg'>
+                    {s.label}
+                  </AppText>
                 </View>
               </Pressable>
             );
@@ -134,7 +140,9 @@ export default function SportPickScreen() {
             opacity: isNextEnabled ? 1 : 0.9,
           }}
         >
-          <Text className='text-white text-lg font-semibold'>Next</Text>
+          <AppText weight='medium' className='text-white text-lg'>
+            Next
+          </AppText>
         </Pressable>
       </View>
     </View>
