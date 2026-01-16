@@ -21,7 +21,7 @@ export default function RolePickScreen() {
 
   return (
     <View className='flex-1 bg-[#F0F8FF]'>
-      <View className='h-[220px] bg-[#F0F8FF] rounded-b-[28px] overflow-hidden'>
+      <View className='relative'>
         <AppText
           weight='bold'
           style={{
@@ -31,32 +31,51 @@ export default function RolePickScreen() {
             fontSize: 115,
             color: '#FAFFFF',
             letterSpacing: -5,
+            transform: [{ scaleY: 2.5 }],
           }}
         >
           ARENA
         </AppText>
+        <View className='h-[140px]' />
+        <View
+          className='px-6 pt-10 pb-8'
+          style={{
+            top: 65,
+            backgroundColor: '#FAFFFF',
+            borderBottomLeftRadius: 40,
+            borderBottomRightRadius: 40,
+            overflow: 'hidden',
+          }}
+        >
+          <View className='flex-row items-center justify-center'>
+            <Pressable
+              onPress={() => router.back()}
+              className='w-10 h-10 items-center justify-center'
+              style={{
+                left: -100,
+              }}
+            >
+              <Text className='text-2xl'>←</Text>
+            </Pressable>
 
-        <View className='pt-56 px-6 flex-row items-center z-10'>
-          <Pressable
-            onPress={() => router.back()}
-            className='w-10 h-10 items-center justify-center'
-          >
-            <Text className='text-2xl'>←</Text>
-          </Pressable>
-
-          <View className='flex-1 items-center pr-5'>
-            <Text className='text-lg font-extrabold tracking-widest'>
+            <AppText
+              weight='semibold'
+              className='text-lg font-extrabold tracking-widest'
+              style={{
+                left: -10,
+              }}
+            >
               {sportTitle}
-            </Text>
+            </AppText>
           </View>
         </View>
       </View>
 
       {/* Content */}
-      <View className='flex-1 px-8 pt-40'>
-        <Text className='text-center text-base font-medium text-black/70'>
+      <View className='flex-1 px-6 pt-40'>
+        <AppText className='text-center text-base font-medium text-black/70'>
           Choose your role
-        </Text>
+        </AppText>
 
         {/* Role buttons */}
         <View className='mt-10 flex-row justify-center gap-10'>
@@ -71,7 +90,7 @@ export default function RolePickScreen() {
                 height: 92,
                 borderRadius: 46,
                 backgroundColor:
-                  selectedRole === 'coach' ? '#FFFFFF' : '#E7E7E7',
+                  selectedRole === 'coach' ? '#B9D9EB' : '#D9D9D9',
                 shadowOpacity: 0.2,
                 shadowRadius: 10,
                 shadowOffset: { width: 0, height: 6 },
@@ -85,7 +104,7 @@ export default function RolePickScreen() {
               />
             </View>
 
-            <Text className='mt-3 text-sm font-medium'>I am a coach</Text>
+            <AppText className='mt-3 text-sm font-medium'>I am a coach</AppText>
           </Pressable>
 
           {/* PLAYER */}
@@ -99,7 +118,7 @@ export default function RolePickScreen() {
                 height: 92,
                 borderRadius: 46,
                 backgroundColor:
-                  selectedRole === 'player' ? '#FFFFFF' : '#E7E7E7',
+                  selectedRole === 'player' ? '#B9D9EB' : '#D9D9D9',
                 shadowOpacity: 0.2,
                 shadowRadius: 10,
                 shadowOffset: { width: 0, height: 6 },
@@ -113,7 +132,9 @@ export default function RolePickScreen() {
               />
             </View>
 
-            <Text className='mt-3 text-sm font-medium'>I am a player</Text>
+            <AppText className='mt-3 text-sm font-medium'>
+              I am a player
+            </AppText>
           </Pressable>
         </View>
       </View>
@@ -142,7 +163,9 @@ export default function RolePickScreen() {
             shadowOffset: { width: 0, height: 7 },
           }}
         >
-          <Text className='text-white text-lg font-semibold'>Next</Text>
+          <AppText weight='medium' className='text-white text-lg font-semibold'>
+            Next
+          </AppText>
         </Pressable>
       </View>
     </View>
