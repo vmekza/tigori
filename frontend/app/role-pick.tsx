@@ -143,17 +143,22 @@ export default function RolePickScreen() {
       <View className='px-8 pb-10'>
         <Pressable
           disabled={!isNextEnabled}
-          //   onPress={() => {
-          //     if (!selectedRole) return;
+          onPress={() => {
+            if (!selectedRole) return;
 
-          //     // ✅ логика переходов (пока простая)
-          //     if (selectedRole === 'coach') {
-          //       router.push('/coach-auth'); // сделаешь позже
-          //       return;
-          //     }
+            if (selectedRole === 'coach') {
+              router.push({
+                pathname: '/coach-auth',
+                params: { sport: params.sport },
+              });
+              return;
+            }
 
-          //     router.push('/player-join'); // сделаешь позже
-          //   }}
+            router.push({
+              pathname: '/player-join',
+              params: { sport: params.sport },
+            });
+          }}
           className='rounded-full py-5 items-center'
           style={{
             backgroundColor: isNextEnabled ? '#7A72B8' : '#CAC8DD',
