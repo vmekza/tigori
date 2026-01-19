@@ -22,20 +22,25 @@ export default function RolePickScreen() {
   return (
     <View className='flex-1 bg-[#F0F8FF]'>
       <View className='relative'>
-        <AppText
-          weight='bold'
+        <View
           style={{
             position: 'absolute',
             top: 50,
             left: 5,
-            fontSize: 115,
-            color: '#FAFFFF',
-            letterSpacing: -5,
             transform: [{ scaleY: 2.5 }],
           }}
         >
-          ARENA
-        </AppText>
+          <AppText
+            weight='bold'
+            style={{
+              fontSize: 115,
+              color: '#FAFFFF',
+              letterSpacing: -5,
+            }}
+          >
+            ARENA
+          </AppText>
+        </View>
         <View className='h-[140px]' />
         <View
           className='px-6 pt-10 pb-8'

@@ -31,10 +31,6 @@ export default function SportPickScreen() {
 
   const [selected, setSelected] = useState<SportKey | null>(null);
 
-  //   const selectedColor = useMemo(() => {
-  //     if (!selected) return '#E7E7E7';
-  //     return SPORT_COLORS[selected];
-  //   }, [selected]);
 
   const selectedImage = useMemo(() => {
     if (!selected) return null;
