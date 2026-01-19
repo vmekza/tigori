@@ -4,11 +4,13 @@ import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { AppText } from '@/components/ui/AppText';
 
-const API_URL = 'http://localhost:4000';
+const API_URL = 'http://192.168.1.130:4000';
+
 export default function CoachAuthScreen() {
   const router = useRouter();
 
   const [mode, setMode] = useState<'login' | 'register'>('register');
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -20,13 +22,15 @@ export default function CoachAuthScreen() {
     setLoading(true);
 
     try {
-      const endpoint =
-        mode === 'register' ? '/auth/coach/register' : '/auth/coach/login';
+      const endpoint = mode === 'register' ? '/auth/register' : '/auth/login';
+
+      const body =
+        mode === 'register' ? { name, email, password } : { email, password };
 
       const res = await fetch(`${API_URL}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(body),
       });
 
       const data = await res.json();
@@ -36,13 +40,11 @@ export default function CoachAuthScreen() {
         return;
       }
 
-      // save the token
       await SecureStore.setItemAsync('token', data.token);
       await SecureStore.setItemAsync('role', 'coach');
 
-      // to the dashboard
       router.replace('/coach-dashboard');
-    } catch (e: any) {
+    } catch (e) {
       setError('Network error');
     } finally {
       setLoading(false);
@@ -76,7 +78,16 @@ export default function CoachAuthScreen() {
         </Pressable>
       </View>
 
-      {/* Inputs */}
+      {/* name only for register */}
+      {mode === 'register' && (
+        <TextInput
+          value={name}
+          onChangeText={setName}
+          placeholder='Name'
+          className='bg-white rounded-2xl px-4 py-4 mb-3'
+        />
+      )}
+
       <TextInput
         value={email}
         onChangeText={setEmail}
@@ -95,7 +106,6 @@ export default function CoachAuthScreen() {
 
       {error && <AppText className='text-red-600 mb-3'>{error}</AppText>}
 
-      {/* Submit */}
       <Pressable
         disabled={loading}
         onPress={submit}

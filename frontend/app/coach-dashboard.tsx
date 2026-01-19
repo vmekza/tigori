@@ -18,7 +18,7 @@ export default function CoachDashboard() {
         Coach Dashboard
       </AppText>
 
-      <AppText className='text-black/70 mb-10'>You are logged in ✅</AppText>
+      <AppText className='text-black/70 mb-10'>You are logged in!</AppText>
 
       <Pressable
         onPress={logout}
