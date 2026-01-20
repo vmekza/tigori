@@ -8,7 +8,6 @@ import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
 import '../global.css';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-// import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import {
   Inter_400Regular,
@@ -20,8 +19,6 @@ import {
 export const unstable_settings = {
   anchor: '(tabs)',
 };
-
-// SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();

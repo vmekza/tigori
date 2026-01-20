@@ -23,7 +23,7 @@ teamRoutes.get(
       return res.status(400).json({ error: 'joinCode is required' });
     }
     const team = await Team.findOne({ joinCode }).select(
-      '_id name sport ageGroup joinCode'
+      '_id name sport ageGroup joinCode',
     );
 
     if (!team) {
@@ -37,7 +37,7 @@ teamRoutes.get(
       ageGroup: team.ageGroup,
       joinCode: team.joinCode,
     });
-  })
+  }),
 );
 
 teamRoutes.use(requireAuth);
@@ -65,7 +65,7 @@ teamRoutes.post(
     }
 
     const cleanName = name.trim();
-    const cleanSport = (sport ?? 'ice_hockey').trim();
+    const cleanSport = (sport ?? 'ice hockey').trim();
     const cleanAgeGroup = ageGroup?.trim();
     const joinCode = await generateUniqueJoinCode(6);
 
@@ -89,7 +89,7 @@ teamRoutes.post(
       teamId: team._id.toString(),
       joinCode: team.joinCode,
     });
-  })
+  }),
 );
 
 // GET team
@@ -112,5 +112,5 @@ teamRoutes.get(
         joinCode: t.joinCode,
       })),
     });
-  })
+  }),
 );

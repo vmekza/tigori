@@ -18,6 +18,13 @@ type LoginBody = {
   password?: string;
 };
 
+function signToken(coachId: string) {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error('JWT_SECRET is not set');
+
+  return jwt.sign({ coachId }, secret, { expiresIn: '7d' });
+}
+
 // POST /auth/register
 authRoutes.post(
   '/register',
@@ -49,21 +56,23 @@ authRoutes.post(
 
     const passwordHash = await bcrypt.hash(password, 10);
 
-    const coachData: { email: string; passwordHash: string; name?: string } = {
+    const coach = await Coach.create({
       email: normalizedEmail,
       passwordHash,
-    };
+      ...(trimmedName ? { name: trimmedName } : {}),
+    });
 
-    if (trimmedName) coachData.name = trimmedName;
-
-    const coach = await Coach.create(coachData);
+    const token = signToken(coach._id.toString());
 
     logEvent('info', 'coach_registered', {
       coachId: coach._id.toString(),
     });
 
-    return res.status(201).json({ coachId: coach._id.toString() });
-  })
+    return res.status(201).json({
+      coachId: coach._id.toString(),
+      token,
+    });
+  }),
 );
 
 // POST /auth/login
@@ -105,23 +114,12 @@ authRoutes.post(
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    const secret = process.env.JWT_SECRET;
-    if (!secret) {
-      logEvent('error', 'api_request_failed', {
-        route: '/auth/login',
-        reason: 'JWT_SECRET_missing',
-      });
+    const token = signToken(coach._id.toString());
 
-      return res.status(500).json({ error: 'JWT_SECRET is not set' });
-    }
-
-    const token = jwt.sign({ coachId: coach._id.toString() }, secret, {
-      expiresIn: '7d',
-    });
     logEvent('info', 'coach_logged_in', {
       coachId: coach._id.toString(),
     });
 
     return res.json({ token });
-  })
+  }),
 );
