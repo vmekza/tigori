@@ -34,8 +34,19 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name='sport-pick' options={{ headerShown: false }} />
-        <Stack.Screen name='role-pick' options={{ headerShown: false }} />
+        <Stack.Screen name='sport-pick' />
+        <Stack.Screen name='role-pick' />
+        <Stack.Screen name='coach-auth' />
+        <Stack.Screen name='coach-dashboard' />
+        <Stack.Screen name='coach-create-team' />
+
+        <Stack.Screen name='player-join' />
+        <Stack.Screen name='player-create-profile' />
+        <Stack.Screen name='player-egg-pick' />
+        <Stack.Screen name='player-home' />
+        <Stack.Screen name='player-login' />
+
+        <Stack.Screen name='arena-under-construction' />
       </Stack>
 
       <StatusBar style='auto' />
