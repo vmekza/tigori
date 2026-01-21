@@ -126,10 +126,28 @@ export default function CoachDashboard() {
             keyExtractor={(item) => item.teamId}
             contentContainerStyle={{ paddingBottom: 20 }}
             renderItem={({ item }) => (
-              <View className='bg-white rounded-2xl p-4 mb-4 shadow-sm'>
-                <AppText weight='semibold' className='text-lg'>
-                  {item.name}
-                </AppText>
+              <Pressable
+                onPress={() => {
+                  router.push({
+                    pathname: '/team/[teamId]',
+                    params: {
+                      teamId: item.teamId,
+                      name: item.name,
+                      sport: item.sport,
+                      ageGroup: item.ageGroup ?? '',
+                      joinCode: item.joinCode,
+                    },
+                  });
+                }}
+                className='bg-white rounded-2xl p-4 mb-4 shadow-sm'
+              >
+                <View className='flex-row items-center justify-between'>
+                  <AppText weight='semibold' className='text-lg'>
+                    {item.name}
+                  </AppText>
+
+                  <AppText className='text-black/100 text-xl'>›</AppText>
+                </View>
 
                 <AppText className='text-black/60 mt-1'>
                   Sport: {formatSport(item.sport)}
@@ -165,7 +183,7 @@ export default function CoachDashboard() {
                     </AppText>
                   </Pressable>
                 </View>
-              </View>
+              </Pressable>
             )}
           />
         )}
