@@ -6,6 +6,8 @@ import { connectDb } from './db/connectDb';
 import { errorHandler } from './middlewares/errorHandler';
 import { authRoutes } from './routes/authRoutes';
 import { teamRoutes } from './routes/teamRoutes';
+import { playerAuthRoutes } from './routes/playerAuthRoutes';
+import { playerRoutes } from './routes/playerRoutes';
 
 dotenv.config();
 
@@ -16,6 +18,8 @@ app.use(express.json());
 
 app.use('/auth', authRoutes);
 app.use('/teams', teamRoutes);
+app.use('/auth/player', playerAuthRoutes);
+app.use('/player', playerRoutes);
 
 app.get('/health', (_req: Request, res: Response) => res.json({ ok: true }));
 

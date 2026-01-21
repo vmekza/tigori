@@ -1,0 +1,51 @@
+import mongoose, {
+  Schema,
+  type Model,
+  type HydratedDocument,
+  Types,
+} from 'mongoose';
+
+export type AvatarSkills = {
+  skating: number;
+  stamina: number;
+  stickSkills: number;
+  focus: number;
+};
+
+export type AvatarStateAttrs = {
+  playerId: Types.ObjectId;
+  pointsTotal: number;
+  pointsAvailable: number;
+  level: number;
+  eggStage: number;
+  skills: AvatarSkills;
+};
+
+export type AvatarStateDoc = HydratedDocument<AvatarStateAttrs>;
+
+const AvatarStateSchema = new Schema<AvatarStateAttrs>(
+  {
+    playerId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Player',
+      required: true,
+      unique: true,
+      index: true,
+    },
+    pointsTotal: { type: Number, default: 0 },
+    pointsAvailable: { type: Number, default: 0 },
+    level: { type: Number, default: 0 },
+    eggStage: { type: Number, default: 0 },
+    skills: {
+      skating: { type: Number, default: 2 },
+      stamina: { type: Number, default: 2 },
+      stickSkills: { type: Number, default: 2 },
+      focus: { type: Number, default: 2 },
+    },
+  },
+  { timestamps: true },
+);
+
+export const AvatarState: Model<AvatarStateAttrs> =
+  (mongoose.models.AvatarState as Model<AvatarStateAttrs>) ||
+  mongoose.model<AvatarStateAttrs>('AvatarState', AvatarStateSchema);
