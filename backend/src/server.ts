@@ -9,7 +9,8 @@ import { teamRoutes } from './routes/teamRoutes';
 
 dotenv.config();
 
-const app = express();
+export const app = express();
+
 app.use(cors());
 app.use(express.json());
 
@@ -20,7 +21,7 @@ app.get('/health', (_req: Request, res: Response) => res.json({ ok: true }));
 
 app.use(errorHandler);
 
-async function bootstrap() {
+export async function bootstrap() {
   try {
     await connectDb();
 
@@ -34,4 +35,6 @@ async function bootstrap() {
   }
 }
 
-bootstrap();
+if (process.env.NODE_ENV !== 'test') {
+  bootstrap();
+}
