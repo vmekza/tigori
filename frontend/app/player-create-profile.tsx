@@ -53,15 +53,20 @@ export default function PlayerCreateProfileScreen() {
         return;
       }
 
-      // ✅ save auth
+      // save auth
       await SecureStore.setItemAsync('token', data.token);
       await SecureStore.setItemAsync('role', 'player');
 
-      // ✅ IMPORTANT: egg not picked yet
+      // player data for login
+      await SecureStore.setItemAsync('playerJoinCode', String(joinCode));
+      await SecureStore.setItemAsync('playerFirstName', firstName.trim());
+      await SecureStore.setItemAsync('playerLastName', lastName.trim());
+
+      // egg not picked yet
       await SecureStore.deleteItemAsync('playerEggPicked');
       await SecureStore.deleteItemAsync('playerEggKey');
 
-      // ✅ GO TO EGG PICK
+      // to egg pick
       router.replace('/player-egg-pick');
     } catch {
       setError('Network error');
@@ -73,47 +78,73 @@ export default function PlayerCreateProfileScreen() {
   return (
     <View className='flex-1 bg-[#F0F8FF] px-6 pt-20'>
       <AppText weight='bold' className='text-3xl'>
-        Create Profile
+        Create your profile
       </AppText>
 
-      <TextInput
-        value={firstName}
-        onChangeText={setFirstName}
-        placeholder='First name'
-        className='bg-white rounded-2xl px-4 py-4 mt-6'
-      />
+      {/* First name */}
+      <View className='mt-8'>
+        <AppText className='text-black/50 mb-2 text-sm'>First name</AppText>
+        <TextInput
+          value={firstName}
+          onChangeText={setFirstName}
+          placeholder='e.g. Max'
+          className='bg-white rounded-2xl px-4 py-4'
+          autoCapitalize='words'
+          autoCorrect={false}
+          returnKeyType='next'
+        />
+      </View>
 
-      <TextInput
-        value={lastName}
-        onChangeText={setLastName}
-        placeholder='Last name'
-        className='bg-white rounded-2xl px-4 py-4 mt-4'
-      />
+      {/* Last name */}
+      <View className='mt-4'>
+        <AppText className='text-black/50 mb-2 text-sm'>Last name</AppText>
+        <TextInput
+          value={lastName}
+          onChangeText={setLastName}
+          placeholder='e.g. Mad'
+          className='bg-white rounded-2xl px-4 py-4'
+          autoCapitalize='words'
+          autoCorrect={false}
+          returnKeyType='next'
+        />
+      </View>
 
-      <TextInput
-        value={pin}
-        onChangeText={(t) => setPin(t.replace(/\D/g, ''))}
-        keyboardType='number-pad'
-        maxLength={4}
-        placeholder='PIN (4 digits)'
-        className='bg-white rounded-2xl px-4 py-4 mt-4'
-      />
+      {/* PIN */}
+      <View className='mt-4'>
+        <AppText className='text-black/50 mb-2 text-sm'>PIN (4 digits)</AppText>
+        <TextInput
+          value={pin}
+          onChangeText={(t) => setPin(t.replace(/\D/g, ''))}
+          keyboardType='number-pad'
+          maxLength={4}
+          placeholder='••••'
+          className='bg-white rounded-2xl px-4 py-4'
+          returnKeyType='next'
+          secureTextEntry
+        />
+      </View>
 
-      <TextInput
-        value={pinConfirm}
-        onChangeText={(t) => setPinConfirm(t.replace(/\D/g, ''))}
-        keyboardType='number-pad'
-        maxLength={4}
-        placeholder='Confirm PIN'
-        className='bg-white rounded-2xl px-4 py-4 mt-4'
-      />
+      {/* Confirm PIN */}
+      <View className='mt-4'>
+        <AppText className='text-black/50 mb-2 text-sm'>Confirm PIN</AppText>
+        <TextInput
+          value={pinConfirm}
+          onChangeText={(t) => setPinConfirm(t.replace(/\D/g, ''))}
+          keyboardType='number-pad'
+          maxLength={4}
+          placeholder='••••'
+          className='bg-white rounded-2xl px-4 py-4'
+          returnKeyType='done'
+          secureTextEntry
+        />
+      </View>
 
       {!!error && <AppText className='text-red-600 mt-4'>{error}</AppText>}
 
       <Pressable
         disabled={loading}
         onPress={register}
-        className='rounded-full py-5 items-center mt-6'
+        className='rounded-full py-5 items-center mt-8'
         style={{ backgroundColor: '#7A72B8', opacity: loading ? 0.6 : 1 }}
       >
         <AppText className='text-white text-lg'>

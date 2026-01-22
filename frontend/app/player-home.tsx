@@ -10,7 +10,6 @@ export default function PlayerHomeScreen() {
     await SecureStore.deleteItemAsync('token');
     await SecureStore.deleteItemAsync('role');
 
-    // optional: для теста лучше очищать и яйцо тоже
     await SecureStore.deleteItemAsync('playerEggPicked');
     await SecureStore.deleteItemAsync('playerEggKey');
 

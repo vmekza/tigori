@@ -61,15 +61,6 @@ export default function CoachAuthScreen() {
         return;
       }
 
-      // if (data.token) {
-      //   await SecureStore.setItemAsync('token', data.token);
-      //   await SecureStore.setItemAsync('role', 'coach');
-
-      //   router.replace('/coach-dashboard');
-      //   return;
-      // }
-
-      // ✅ если сервер вернул token — сохраняем и идём дальше
       if (!data?.token) {
         setError('No token returned from server');
         return;
@@ -82,7 +73,6 @@ export default function CoachAuthScreen() {
       }
 
       await SecureStore.setItemAsync('role', 'coach');
-
       router.replace('/coach-dashboard');
     } catch {
       setError('Network error (check API URL and backend running)');
