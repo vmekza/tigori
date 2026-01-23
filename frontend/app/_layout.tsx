@@ -39,6 +39,7 @@ export default function RootLayout() {
         <Stack.Screen name='coach-auth' />
         <Stack.Screen name='coach-dashboard' />
         <Stack.Screen name='coach-create-team' />
+        <Stack.Screen name='team/[teamId]' />
 
         <Stack.Screen name='player-join' />
         <Stack.Screen name='player-create-profile' />

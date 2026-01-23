@@ -80,9 +80,9 @@ export default function PlayerLoginScreen() {
       await SecureStore.setItemAsync('token', data.token);
       await SecureStore.setItemAsync('role', 'player');
 
-      const eggPicked = await SecureStore.getItemAsync('playerEggPicked');
+      const locked = await SecureStore.getItemAsync('playerEggLocked');
 
-      if (eggPicked === 'yes') {
+      if (locked === 'yes') {
         router.replace('/player-home');
         return;
       }

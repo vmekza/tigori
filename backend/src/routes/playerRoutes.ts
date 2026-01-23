@@ -7,10 +7,75 @@ import { AvatarState } from '../models/AvatarState';
 import { getTodayKeyUTC } from '../utils/dateKey';
 import { logEvent } from '../utils/logger';
 import { awardPoints } from '../services/progressService';
+import { Player } from '../models/Player';
 
 export const playerRoutes = Router();
 
 playerRoutes.use(requirePlayerAuth);
+
+playerRoutes.post(
+  '/egg',
+  asyncHandler(async (req, res) => {
+    const playerId = String((req as any).playerId);
+
+    const { animal } = req.body as { animal?: string };
+
+    const allowed = ['bear', 'fox', 'wolf', 'lynx', 'elk', 'bison'];
+
+    if (!animal || !allowed.includes(animal)) {
+      return res.status(400).json({ error: 'Invalid animal choice' });
+    }
+
+    const player = await Player.findById(playerId);
+
+    if (!player) {
+      return res.status(404).json({ error: 'Player not found' });
+    }
+
+    // if egg is selected already
+    if (player.hasSelectedEgg) {
+      return res.status(409).json({ error: 'Egg already selected' });
+    }
+
+    player.avatarAnimal = animal;
+    player.hasSelectedEgg = true;
+
+    await player.save();
+
+    logEvent('info', 'egg_selected', {
+      playerId,
+      animal,
+    });
+
+    return res.json({
+      ok: true,
+      avatarAnimal: player.avatarAnimal,
+      hasSelectedEgg: player.hasSelectedEgg,
+    });
+  }),
+);
+
+playerRoutes.get(
+  '/profile',
+  asyncHandler(async (req, res) => {
+    const playerId = String((req as any).playerId);
+
+    const player = await Player.findById(playerId).select(
+      'firstName lastName avatarAnimal hasSelectedEgg hasHatched teamId',
+    );
+
+    if (!player) return res.status(404).json({ error: 'Player not found' });
+
+    return res.json({
+      firstName: player.firstName,
+      lastName: player.lastName,
+      avatarAnimal: player.avatarAnimal,
+      hasSelectedEgg: player.hasSelectedEgg,
+      hasHatched: player.hasHatched,
+      teamId: player.teamId,
+    });
+  }),
+);
 
 playerRoutes.post(
   '/checkins',

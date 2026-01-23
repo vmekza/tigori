@@ -55,6 +55,7 @@ export default function PlayerJoinScreen() {
           'Oops, no team found with this code. Try again or ask your coach.',
         );
         setCode('');
+        inputRef.current?.focus();
         return;
       }
 

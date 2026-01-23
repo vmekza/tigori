@@ -65,6 +65,7 @@ export default function PlayerCreateProfileScreen() {
       // egg not picked yet
       await SecureStore.deleteItemAsync('playerEggPicked');
       await SecureStore.deleteItemAsync('playerEggKey');
+      await SecureStore.deleteItemAsync('playerEggLocked');
 
       // to egg pick
       router.replace('/player-egg-pick');

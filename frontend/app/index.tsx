@@ -14,30 +14,35 @@ export default function Index() {
 
   useEffect(() => {
     async function boot() {
-      const token = await SecureStore.getItemAsync('token');
-      const role = await SecureStore.getItemAsync('role');
+      try {
+        const token = await SecureStore.getItemAsync('token');
+        const role = await SecureStore.getItemAsync('role');
 
-      // Coach
-      if (token && role === 'coach') {
-        setTarget('/coach-dashboard');
-        return;
-      }
-
-      // Player
-      if (token && role === 'player') {
-        const eggPicked = await SecureStore.getItemAsync('playerEggPicked');
-
-        if (eggPicked === 'yes') {
-          setTarget('/player-home');
+        // Coach
+        if (token && role === 'coach') {
+          setTarget('/coach-dashboard');
           return;
         }
 
-        setTarget('/player-egg-pick');
-        return;
-      }
+        // Player
+        if (token && role === 'player') {
+          const locked = await SecureStore.getItemAsync('playerEggLocked');
 
-      // Not logged in
-      setTarget('/sport-pick');
+          if (locked === 'yes') {
+            setTarget('/player-home');
+            return;
+          }
+
+          setTarget('/player-egg-pick');
+          return;
+        }
+
+        // Not logged in
+        setTarget('/sport-pick');
+      } catch {
+        // fallback
+        setTarget('/sport-pick');
+      }
     }
 
     boot();
