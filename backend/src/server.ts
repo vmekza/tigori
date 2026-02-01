@@ -16,9 +16,9 @@ export const app = express();
 app.use(cors());
 app.use(express.json());
 
-app.use('/auth', authRoutes);
+app.use('/auth/player', playerAuthRoutes); // player register/login
+app.use('/auth', authRoutes); // coach register/login
 app.use('/teams', teamRoutes);
-app.use('/auth/player', playerAuthRoutes);
 app.use('/player', playerRoutes);
 
 app.get('/health', (_req: Request, res: Response) => res.json({ ok: true }));

@@ -1,0 +1,248 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, View, Image, ActivityIndicator, Modal } from 'react-native';
+import { AppText } from '@/components/ui/AppText';
+import * as SecureStore from 'expo-secure-store';
+import { useRouter } from 'expo-router';
+
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
+
+// Заглушка яйца (ты уже используешь)
+const eggPlaceholder = require('../../assets/images/egg-placeholder.png');
+
+type Progress = {
+  pointsTotal: number;
+  pointsAvailable: number;
+  level: number;
+  eggStage: number;
+};
+
+export default function PlayerHomeScreen() {
+  const router = useRouter();
+
+  const [loading, setLoading] = useState(true);
+  const [progress, setProgress] = useState<Progress | null>(null);
+
+  const [firstName, setFirstName] = useState<string>('Player');
+  const [infoModal, setInfoModal] = useState<string | null>(null);
+
+  // пример — “Next level in 20”
+  const nextLevelIn = useMemo(() => {
+    if (!progress) return 0;
+    // пока просто заглушка, позже привяжем к level logic
+    return Math.max(0, 20 - progress.pointsTotal);
+  }, [progress]);
+
+  useEffect(() => {
+    async function boot() {
+      try {
+        const storedName = await SecureStore.getItemAsync('playerFirstName');
+        if (storedName) setFirstName(storedName);
+
+        const token = await SecureStore.getItemAsync('token');
+        if (!token) {
+          router.replace('/sport-pick');
+          return;
+        }
+
+        const res = await fetch(`${API_URL}/player/progress`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          setProgress(null);
+          return;
+        }
+
+        setProgress(data);
+      } catch {
+        setProgress(null);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    boot();
+  }, [router]);
+
+  if (loading) {
+    return (
+      <View className='flex-1 bg-[#F0F8FF] items-center justify-center'>
+        <ActivityIndicator />
+      </View>
+    );
+  }
+
+  const points = progress?.pointsAvailable ?? 10;
+  const levelProgressPercent = 0;
+
+  return (
+    <View className='flex-1 bg-[#F0F8FF]'>
+      <View className='px-6 pt-20'>
+        <AppText weight='bold' className='text-3xl text-black/80'>
+          Hi, {firstName}!
+        </AppText>
+      </View>
+
+      {/* Белая карточка как в Figma */}
+      <View
+        className='mx-6 mt-6 bg-white rounded-3xl'
+        style={{
+          padding: 18,
+          shadowColor: '#000',
+          shadowOpacity: 0.06,
+          shadowRadius: 10,
+          elevation: 3,
+        }}
+      >
+        {/* top mini buttons */}
+        <View className='flex-row justify-between'>
+          <Pressable
+            onPress={() =>
+              setInfoModal(
+                'This is how many points you need to reach the next level.',
+              )
+            }
+            style={{
+              backgroundColor: '#BFE7E6',
+              paddingVertical: 10,
+              paddingHorizontal: 18,
+              borderRadius: 999,
+              minWidth: 140,
+              alignItems: 'center',
+            }}
+          >
+            <AppText className='text-black/70 text-sm'>Next level in</AppText>
+            <AppText weight='bold' className='text-black/80'>
+              {nextLevelIn}
+            </AppText>
+          </Pressable>
+
+          <Pressable
+            onPress={() => router.push('/(playerTabs)/player-stats')}
+            style={{
+              backgroundColor: '#BFE7E6',
+              paddingVertical: 14,
+              paddingHorizontal: 26,
+              borderRadius: 999,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <AppText className='text-black/70'>Stats</AppText>
+          </Pressable>
+        </View>
+
+        {/* Points row */}
+        <View className='mt-5 items-center'>
+          <AppText className='text-black/50'>Points:</AppText>
+          <AppText weight='bold' className='text-3xl text-black/80'>
+            {points}
+          </AppText>
+        </View>
+
+        {/* Progress bar */}
+        <View className='mt-4'>
+          <View className='flex-row justify-between items-center'>
+            <AppText className='text-black/40 text-xs'>
+              {levelProgressPercent}%
+            </AppText>
+            <AppText className='text-black/40 text-xs'>Level progress</AppText>
+          </View>
+
+          <View
+            style={{
+              marginTop: 10,
+              height: 14,
+              width: '100%',
+              borderRadius: 999,
+              backgroundColor: '#E9EDF2',
+              overflow: 'hidden',
+            }}
+          >
+            <View
+              style={{
+                height: '100%',
+                width: `${levelProgressPercent}%`,
+                backgroundColor: '#7A72B8',
+              }}
+            />
+          </View>
+        </View>
+
+        {/* Egg */}
+        <View className='items-center mt-8'>
+          <Pressable
+            onPress={() =>
+              setInfoModal('The egg will hatch when you collect enough points.')
+            }
+            style={{
+              width: 240,
+              height: 240,
+              borderRadius: 120,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'rgba(0,0,0,0.03)',
+            }}
+          >
+            <Image
+              source={eggPlaceholder}
+              style={{ width: 170, height: 210 }}
+              resizeMode='contain'
+            />
+          </Pressable>
+        </View>
+
+        {/* Check-in button */}
+        <Pressable
+          onPress={() => router.push('/(playerTabs)/player-checkin')}
+          style={{
+            marginTop: 20,
+            backgroundColor: '#7A72B8',
+            borderRadius: 999,
+            paddingVertical: 18,
+            alignItems: 'center',
+          }}
+        >
+          <AppText weight='medium' className='text-white text-lg'>
+            Do today&apos;s check-in
+          </AppText>
+        </Pressable>
+      </View>
+
+      {/* Small info popup like your designs */}
+      <Modal visible={!!infoModal} transparent animationType='fade'>
+        <View className='flex-1 bg-black/50 items-center justify-center px-8'>
+          <View
+            style={{
+              backgroundColor: '#F6FAFF',
+              borderRadius: 18,
+              padding: 18,
+              width: '100%',
+              maxWidth: 360,
+              alignItems: 'center',
+            }}
+          >
+            <AppText className='text-center text-black/80'>{infoModal}</AppText>
+
+            <Pressable
+              onPress={() => setInfoModal(null)}
+              style={{
+                marginTop: 14,
+                backgroundColor: '#7A72B8',
+                borderRadius: 999,
+                paddingVertical: 10,
+                paddingHorizontal: 28,
+              }}
+            >
+              <AppText weight='medium' className='text-white'>
+                Got it
+              </AppText>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}

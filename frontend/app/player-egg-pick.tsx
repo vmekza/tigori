@@ -40,20 +40,28 @@ export default function PlayerEggPickScreen() {
 
   //if egg was already selected before
   useEffect(() => {
+    let alive = true;
+
     async function guard() {
       try {
         const locked = await SecureStore.getItemAsync('playerEggLocked');
+        const picked = await SecureStore.getItemAsync('playerEggPicked');
 
-        if (locked === 'yes') {
-          router.replace('/player-home');
+        // если уже выбирал яйцо — сразу в табы
+        if ((locked === 'yes' || picked === 'yes') && alive) {
+          router.replace('/(playerTabs)');
           return;
         }
       } finally {
-        setCheckingLock(false);
+        if (alive) setCheckingLock(false);
       }
     }
 
     guard();
+
+    return () => {
+      alive = false;
+    };
   }, [router]);
 
   if (checkingLock) {
@@ -129,7 +137,7 @@ export default function PlayerEggPickScreen() {
 
   function goNext() {
     setModalOpen(false);
-    router.replace('/player-home');
+    router.replace('/(playerTabs)');
   }
 
   return (

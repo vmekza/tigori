@@ -16,9 +16,9 @@ import {
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
 
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+// export const unstable_settings = {
+//   anchor: '(playerTabs)',
+// };
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -34,18 +34,24 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack screenOptions={{ headerShown: false }}>
+        {/* public / auth */}
         <Stack.Screen name='sport-pick' />
         <Stack.Screen name='role-pick' />
+
+        {/* coach */}
         <Stack.Screen name='coach-auth' />
         <Stack.Screen name='coach-dashboard' />
         <Stack.Screen name='coach-create-team' />
         <Stack.Screen name='team/[teamId]' />
 
+        {/* player */}
         <Stack.Screen name='player-join' />
         <Stack.Screen name='player-create-profile' />
         <Stack.Screen name='player-egg-pick' />
-        <Stack.Screen name='player-home' />
         <Stack.Screen name='player-login' />
+
+        {/* tabs group */}
+        <Stack.Screen name='(playerTabs)' options={{ headerShown: false }} />
 
         <Stack.Screen name='arena-under-construction' />
       </Stack>

@@ -5,7 +5,7 @@ import { View, ActivityIndicator } from 'react-native';
 
 type StartRoute =
   | '/coach-dashboard'
-  | '/player-home'
+  | '/(playerTabs)'
   | '/player-egg-pick'
   | '/sport-pick';
 
@@ -13,10 +13,14 @@ export default function Index() {
   const [target, setTarget] = useState<StartRoute | null>(null);
 
   useEffect(() => {
+    let alive = true;
+
     async function boot() {
       try {
         const token = await SecureStore.getItemAsync('token');
         const role = await SecureStore.getItemAsync('role');
+
+        if (!alive) return;
 
         // Coach
         if (token && role === 'coach') {
@@ -29,7 +33,7 @@ export default function Index() {
           const locked = await SecureStore.getItemAsync('playerEggLocked');
 
           if (locked === 'yes') {
-            setTarget('/player-home');
+            setTarget('/(playerTabs)');
             return;
           }
 
@@ -40,12 +44,14 @@ export default function Index() {
         // Not logged in
         setTarget('/sport-pick');
       } catch {
-        // fallback
-        setTarget('/sport-pick');
+        if (alive) setTarget('/sport-pick');
       }
     }
 
     boot();
+    return () => {
+      alive = false;
+    };
   }, []);
 
   if (!target) {

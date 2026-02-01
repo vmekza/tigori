@@ -83,7 +83,7 @@ export default function PlayerLoginScreen() {
       const locked = await SecureStore.getItemAsync('playerEggLocked');
 
       if (locked === 'yes') {
-        router.replace('/player-home');
+        router.replace('/(playerTabs)');
         return;
       }
 
