@@ -6,7 +6,6 @@ import { useRouter } from 'expo-router';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
-// Заглушка яйца (ты уже используешь)
 const eggPlaceholder = require('../../assets/images/egg-placeholder.png');
 
 type Progress = {
@@ -25,10 +24,9 @@ export default function PlayerHomeScreen() {
   const [firstName, setFirstName] = useState<string>('Player');
   const [infoModal, setInfoModal] = useState<string | null>(null);
 
-  // пример — “Next level in 20”
+  // Next level
   const nextLevelIn = useMemo(() => {
     if (!progress) return 0;
-    // пока просто заглушка, позже привяжем к level logic
     return Math.max(0, 20 - progress.pointsTotal);
   }, [progress]);
 
@@ -85,7 +83,7 @@ export default function PlayerHomeScreen() {
         </AppText>
       </View>
 
-      {/* Белая карточка как в Figma */}
+      {/* Background card*/}
       <View
         className='mx-6 mt-6 bg-white rounded-3xl'
         style={{
