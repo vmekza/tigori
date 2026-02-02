@@ -56,6 +56,7 @@ export default function PlayerCreateProfileScreen() {
       // save auth
       await SecureStore.setItemAsync('token', data.token);
       await SecureStore.setItemAsync('role', 'player');
+      await SecureStore.setItemAsync('playerId', data.playerId);
 
       // player data for login
       await SecureStore.setItemAsync('playerJoinCode', String(joinCode));

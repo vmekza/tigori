@@ -30,14 +30,7 @@ export default function Index() {
 
         // Player
         if (token && role === 'player') {
-          const locked = await SecureStore.getItemAsync('playerEggLocked');
-
-          if (locked === 'yes') {
-            setTarget('/(playerTabs)');
-            return;
-          }
-
-          setTarget('/player-egg-pick');
+          setTarget('/(playerTabs)');
           return;
         }
 

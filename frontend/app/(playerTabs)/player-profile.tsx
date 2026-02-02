@@ -16,19 +16,6 @@ export default function PlayerProfileScreen() {
       await SecureStore.deleteItemAsync('token');
       await SecureStore.deleteItemAsync('role');
 
-      // player profile cache
-      await SecureStore.deleteItemAsync('playerJoinCode');
-      await SecureStore.deleteItemAsync('playerFirstName');
-      await SecureStore.deleteItemAsync('playerLastName');
-
-      // egg state
-      await SecureStore.deleteItemAsync('playerEggPicked');
-      await SecureStore.deleteItemAsync('playerEggKey');
-      await SecureStore.deleteItemAsync('playerEggLocked');
-
-      // (playerId)
-      await SecureStore.deleteItemAsync('playerId');
-
       router.replace('/sport-pick');
     } finally {
       setLoading(false);

@@ -11,6 +11,8 @@ import { useRouter } from 'expo-router';
 import { AppText } from '@/components/ui/AppText';
 import * as SecureStore from 'expo-secure-store';
 
+import { Alert } from 'react-native';
+
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 type EggKey = 'bear' | 'fox' | 'wolf' | 'lynx' | 'elk' | 'bison';
@@ -47,7 +49,7 @@ export default function PlayerEggPickScreen() {
         const locked = await SecureStore.getItemAsync('playerEggLocked');
         const picked = await SecureStore.getItemAsync('playerEggPicked');
 
-        // если уже выбирал яйцо — сразу в табы
+        // if egg was selected before then straight to the tabs
         if ((locked === 'yes' || picked === 'yes') && alive) {
           router.replace('/(playerTabs)');
           return;
@@ -138,6 +140,24 @@ export default function PlayerEggPickScreen() {
   function goNext() {
     setModalOpen(false);
     router.replace('/(playerTabs)');
+  }
+
+  // for dev purposes only
+  async function devReset() {
+    await SecureStore.deleteItemAsync('token');
+    await SecureStore.deleteItemAsync('role');
+
+    await SecureStore.deleteItemAsync('playerId');
+
+    await SecureStore.deleteItemAsync('playerJoinCode');
+    await SecureStore.deleteItemAsync('playerFirstName');
+    await SecureStore.deleteItemAsync('playerLastName');
+
+    await SecureStore.deleteItemAsync('playerEggPicked');
+    await SecureStore.deleteItemAsync('playerEggKey');
+    await SecureStore.deleteItemAsync('playerEggLocked');
+
+    router.replace('/sport-pick');
   }
 
   return (
@@ -295,6 +315,20 @@ export default function PlayerEggPickScreen() {
           <AppText className='mt-3 text-center text-xs text-black/40'>
             After you confirm, you can’t change the avatar.
           </AppText>
+
+          <Pressable
+            onPress={() =>
+              Alert.alert('Dev reset', 'Clear local storage and restart?', [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Reset', style: 'destructive', onPress: devReset },
+              ])
+            }
+            className='mt-6 items-center'
+          >
+            <AppText className='text-black/40 text-xs'>
+              DEV RESET (temporary)
+            </AppText>
+          </Pressable>
         </View>
       </View>
 

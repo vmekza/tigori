@@ -25,6 +25,11 @@ type LoginBody = {
   pin?: string;
 };
 
+type LoginPinBody = {
+  playerId?: string;
+  pin?: string;
+};
+
 function signPlayerToken(payload: { playerId: string; teamId: string }) {
   const secret = process.env.JWT_SECRET;
   if (!secret) throw new Error('JWT_SECRET is not set');
@@ -38,11 +43,9 @@ playerAuthRoutes.post(
       req.body as RegisterBody;
 
     if (!joinCode || !firstName || !lastName || !pin || !pinConfirm) {
-      return res
-        .status(400)
-        .json({
-          error: 'joinCode, firstName, lastName, pin, pinConfirm are required',
-        });
+      return res.status(400).json({
+        error: 'joinCode, firstName, lastName, pin, pinConfirm are required',
+      });
     }
 
     if (!/^\d{4}$/.test(pin))
@@ -157,6 +160,42 @@ playerAuthRoutes.post(
       token,
       playerId: player._id.toString(),
       teamId: team._id.toString(),
+    });
+  }),
+);
+
+playerAuthRoutes.post(
+  '/login-pin',
+  asyncHandler(async (req, res) => {
+    const { playerId, pin } = req.body as LoginPinBody;
+
+    if (!playerId || !pin) {
+      return res.status(400).json({ error: 'playerId and pin are required' });
+    }
+
+    if (!/^\d{4}$/.test(pin)) {
+      return res.status(400).json({ error: 'PIN must be 4 digits' });
+    }
+
+    const player = await Player.findById(playerId);
+    if (!player) return res.status(404).json({ error: 'Player not found' });
+
+    const ok = await bcrypt.compare(pin, player.pinHash);
+    if (!ok) return res.status(401).json({ error: 'Invalid credentials' });
+
+    const token = signPlayerToken({
+      playerId: player._id.toString(),
+      teamId: player.teamId.toString(),
+    });
+
+    logEvent('info', 'player_logged_in_pin', {
+      playerId: player._id.toString(),
+    });
+
+    return res.json({
+      token,
+      playerId: player._id.toString(),
+      teamId: player.teamId.toString(),
     });
   }),
 );
