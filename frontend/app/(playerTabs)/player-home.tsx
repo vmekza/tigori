@@ -58,7 +58,6 @@ export default function PlayerHomeScreen() {
 
         setProgress(data);
 
-        // ✅ TUTORIAL ADDED (show only once)
         const tutDone = await SecureStore.getItemAsync('playerTutorialDone');
         if (!tutDone) {
           setTutorialStep(0); // start tutorial
@@ -73,7 +72,6 @@ export default function PlayerHomeScreen() {
     boot();
   }, [router]);
 
-  // ✅ TUTORIAL ADDED
   async function nextTutorial() {
     setTutorialStep((prev) => {
       if (prev == null) return null;
@@ -81,7 +79,6 @@ export default function PlayerHomeScreen() {
     });
   }
 
-  // ✅ TUTORIAL ADDED
   async function finishTutorial() {
     await SecureStore.setItemAsync('playerTutorialDone', 'yes');
     setTutorialStep(null);
@@ -232,7 +229,7 @@ export default function PlayerHomeScreen() {
         </Pressable>
       </View>
 
-      {/* Small info popup like your designs */}
+      {/* Small info popup */}
       <Modal visible={!!infoModal} transparent animationType='fade'>
         <View className='flex-1 bg-black/50 items-center justify-center px-8'>
           <View
@@ -265,7 +262,7 @@ export default function PlayerHomeScreen() {
         </View>
       </Modal>
 
-      {/* ✅ TUTORIAL ADDED (one-time tutorial overlay) */}
+      {/* one-time tutorial overlay */}
       <Modal visible={tutorialStep !== null} transparent animationType='fade'>
         <View className='flex-1 bg-black/50 items-center justify-center px-8'>
           <View
