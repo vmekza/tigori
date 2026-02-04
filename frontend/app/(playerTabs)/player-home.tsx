@@ -24,6 +24,9 @@ export default function PlayerHomeScreen() {
   const [firstName, setFirstName] = useState<string>('Player');
   const [infoModal, setInfoModal] = useState<string | null>(null);
 
+  // ✅ TUTORIAL ADDED
+  const [tutorialStep, setTutorialStep] = useState<number | null>(null);
+
   // Next level
   const nextLevelIn = useMemo(() => {
     if (!progress) return 0;
@@ -54,6 +57,12 @@ export default function PlayerHomeScreen() {
         }
 
         setProgress(data);
+
+        // ✅ TUTORIAL ADDED (show only once)
+        const tutDone = await SecureStore.getItemAsync('playerTutorialDone');
+        if (!tutDone) {
+          setTutorialStep(0); // start tutorial
+        }
       } catch {
         setProgress(null);
       } finally {
@@ -63,6 +72,20 @@ export default function PlayerHomeScreen() {
 
     boot();
   }, [router]);
+
+  // ✅ TUTORIAL ADDED
+  async function nextTutorial() {
+    setTutorialStep((prev) => {
+      if (prev == null) return null;
+      return prev + 1;
+    });
+  }
+
+  // ✅ TUTORIAL ADDED
+  async function finishTutorial() {
+    await SecureStore.setItemAsync('playerTutorialDone', 'yes');
+    setTutorialStep(null);
+  }
 
   if (loading) {
     return (
@@ -226,6 +249,48 @@ export default function PlayerHomeScreen() {
 
             <Pressable
               onPress={() => setInfoModal(null)}
+              style={{
+                marginTop: 14,
+                backgroundColor: '#7A72B8',
+                borderRadius: 999,
+                paddingVertical: 10,
+                paddingHorizontal: 28,
+              }}
+            >
+              <AppText weight='medium' className='text-white'>
+                Got it
+              </AppText>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ✅ TUTORIAL ADDED (one-time tutorial overlay) */}
+      <Modal visible={tutorialStep !== null} transparent animationType='fade'>
+        <View className='flex-1 bg-black/50 items-center justify-center px-8'>
+          <View
+            style={{
+              backgroundColor: '#F6FAFF',
+              borderRadius: 18,
+              padding: 18,
+              width: '100%',
+              maxWidth: 360,
+              alignItems: 'center',
+            }}
+          >
+            <AppText className='text-center text-black/80'>
+              {tutorialStep === 0 &&
+                'The egg will hatch when you collect enough points.'}
+              {tutorialStep === 1 && 'Tap the egg to hatch it.'}
+              {tutorialStep === 2 &&
+                'Fill a short check-in to earn more points.'}
+            </AppText>
+
+            <Pressable
+              onPress={async () => {
+                if (tutorialStep === 2) await finishTutorial();
+                else await nextTutorial();
+              }}
               style={{
                 marginTop: 14,
                 backgroundColor: '#7A72B8',
