@@ -18,6 +18,7 @@ export default function PlayerTabsLayout() {
         },
       }}
     >
+      <Tabs.Screen name='index' options={{ href: null }} />
       <Tabs.Screen
         name='player-home'
         options={{
