@@ -229,7 +229,7 @@ export default function PlayerHomeScreen() {
         </Pressable>
       </View>
 
-      {/* Small info popup */}
+      {/* popup info window */}
       <Modal visible={!!infoModal} transparent animationType='fade'>
         <View className='flex-1 bg-black/50 items-center justify-center px-8'>
           <View
