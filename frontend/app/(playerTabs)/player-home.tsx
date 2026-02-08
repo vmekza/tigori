@@ -24,10 +24,14 @@ export default function PlayerHomeScreen() {
   const [firstName, setFirstName] = useState<string>('Player');
   const [infoModal, setInfoModal] = useState<string | null>(null);
 
-  // ✅ TUTORIAL ADDED
+  // ✅ tutorial
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
 
-  // Next level
+  // ✅ NEW: check-in status for today
+  const [checkinDoneToday, setCheckinDoneToday] = useState(false);
+  const [checkinDoneModal, setCheckinDoneModal] = useState(false);
+
+  // Next level (пока оставляю твою логику как есть — ты просила не прыгать)
   const nextLevelIn = useMemo(() => {
     if (!progress) return 0;
     return Math.max(0, 20 - progress.pointsTotal);
@@ -45,25 +49,39 @@ export default function PlayerHomeScreen() {
           return;
         }
 
+        // ---- 1) progress ----
         const res = await fetch(`${API_URL}/player/progress`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-
         const data = await res.json();
 
-        if (!res.ok) {
+        if (res.ok) {
+          setProgress(data);
+        } else {
           setProgress(null);
-          return;
         }
 
-        setProgress(data);
+        // ---- 2) check-in today ----
+        const checkRes = await fetch(`${API_URL}/player/checkins/today`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const checkData = await checkRes.json();
 
+        if (checkRes.ok) {
+          setCheckinDoneToday(!!checkData.done);
+        } else {
+          // если вдруг endpoint недоступен — не блокируем кнопку
+          setCheckinDoneToday(false);
+        }
+
+        // ---- tutorial only once ----
         const tutDone = await SecureStore.getItemAsync('playerTutorialDone');
         if (!tutDone) {
-          setTutorialStep(0); // start tutorial
+          setTutorialStep(0);
         }
       } catch {
         setProgress(null);
+        setCheckinDoneToday(false);
       } finally {
         setLoading(false);
       }
@@ -212,19 +230,27 @@ export default function PlayerHomeScreen() {
           </Pressable>
         </View>
 
-        {/* Check-in button */}
+        {/* ✅ Check-in button (disabled if already done today) */}
         <Pressable
-          onPress={() => router.push('/(playerTabs)/player-checkin')}
+          disabled={checkinDoneToday}
+          onPress={() => {
+            if (checkinDoneToday) {
+              setCheckinDoneModal(true);
+              return;
+            }
+            router.push('/(playerTabs)/player-checkin');
+          }}
           style={{
             marginTop: 20,
-            backgroundColor: '#7A72B8',
+            backgroundColor: checkinDoneToday ? '#CAC8DD' : '#7A72B8',
             borderRadius: 999,
             paddingVertical: 18,
             alignItems: 'center',
+            opacity: checkinDoneToday ? 0.85 : 1,
           }}
         >
           <AppText weight='medium' className='text-white text-lg'>
-            Do today&apos;s check-in
+            {checkinDoneToday ? "Today's check-in done" : "Do today's check-in"}
           </AppText>
         </Pressable>
       </View>
@@ -246,6 +272,45 @@ export default function PlayerHomeScreen() {
 
             <Pressable
               onPress={() => setInfoModal(null)}
+              style={{
+                marginTop: 14,
+                backgroundColor: '#7A72B8',
+                borderRadius: 999,
+                paddingVertical: 10,
+                paddingHorizontal: 28,
+              }}
+            >
+              <AppText weight='medium' className='text-white'>
+                Got it
+              </AppText>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ✅ modal: already done today */}
+      <Modal visible={checkinDoneModal} transparent animationType='fade'>
+        <View className='flex-1 bg-black/50 items-center justify-center px-8'>
+          <View
+            style={{
+              backgroundColor: '#F6FAFF',
+              borderRadius: 18,
+              padding: 18,
+              width: '100%',
+              maxWidth: 360,
+              alignItems: 'center',
+            }}
+          >
+            <AppText weight='semibold' className='text-black/90 text-lg'>
+              Check-in is done for today
+            </AppText>
+
+            <AppText className='text-center text-black/70 mt-3'>
+              Come back tomorrow to earn more points.
+            </AppText>
+
+            <Pressable
+              onPress={() => setCheckinDoneModal(false)}
               style={{
                 marginTop: 14,
                 backgroundColor: '#7A72B8',

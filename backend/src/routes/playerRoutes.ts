@@ -146,6 +146,24 @@ playerRoutes.post(
   }),
 );
 
+playerRoutes.get(
+  '/checkins/today',
+  asyncHandler(async (req, res) => {
+    const playerId = String((req as any).playerId);
+    const dateKey = getTodayKeyUTC();
+
+    const exists = await CheckIn.exists({
+      playerId: new Types.ObjectId(playerId),
+      dateKey,
+    });
+
+    return res.json({
+      dateKey,
+      done: !!exists,
+    });
+  }),
+);
+
 // get the progress
 playerRoutes.get(
   '/progress',
