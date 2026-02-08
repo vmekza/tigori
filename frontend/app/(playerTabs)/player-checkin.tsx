@@ -111,7 +111,6 @@ export default function PlayerCheckinScreen() {
           setDoneToday(false);
         }
       } catch {
-        // если вдруг нет сети — не блокируем, пусть попробует сохранить
         if (alive) setDoneToday(false);
       } finally {
         if (alive) setChecking(false);

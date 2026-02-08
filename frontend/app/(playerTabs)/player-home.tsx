@@ -24,14 +24,14 @@ export default function PlayerHomeScreen() {
   const [firstName, setFirstName] = useState<string>('Player');
   const [infoModal, setInfoModal] = useState<string | null>(null);
 
-  // ✅ tutorial
+  // tutorial
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
 
-  // ✅ NEW: check-in status for today
+  // check-in status for today
   const [checkinDoneToday, setCheckinDoneToday] = useState(false);
   const [checkinDoneModal, setCheckinDoneModal] = useState(false);
 
-  // Next level (пока оставляю твою логику как есть — ты просила не прыгать)
+  // Next level
   const nextLevelIn = useMemo(() => {
     if (!progress) return 0;
     return Math.max(0, 20 - progress.pointsTotal);
@@ -49,7 +49,7 @@ export default function PlayerHomeScreen() {
           return;
         }
 
-        // ---- 1) progress ----
+        // progress
         const res = await fetch(`${API_URL}/player/progress`, {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -61,7 +61,7 @@ export default function PlayerHomeScreen() {
           setProgress(null);
         }
 
-        // ---- 2) check-in today ----
+        // check-in today
         const checkRes = await fetch(`${API_URL}/player/checkins/today`, {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -70,11 +70,10 @@ export default function PlayerHomeScreen() {
         if (checkRes.ok) {
           setCheckinDoneToday(!!checkData.done);
         } else {
-          // если вдруг endpoint недоступен — не блокируем кнопку
           setCheckinDoneToday(false);
         }
 
-        // ---- tutorial only once ----
+        // tutorial only once
         const tutDone = await SecureStore.getItemAsync('playerTutorialDone');
         if (!tutDone) {
           setTutorialStep(0);
