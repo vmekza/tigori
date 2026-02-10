@@ -6,7 +6,7 @@ import { CheckIn } from '../models/CheckIn';
 import { AvatarState } from '../models/AvatarState';
 import { getTodayKeyUTC } from '../utils/dateKey';
 import { logEvent } from '../utils/logger';
-import { awardPoints } from '../services/progressService';
+import { awardPoints, spendEggPoints } from '../services/progressService';
 import { Player } from '../models/Player';
 
 export const playerRoutes = Router();
@@ -51,6 +51,35 @@ playerRoutes.post(
       ok: true,
       avatarAnimal: player.avatarAnimal,
       hasSelectedEgg: player.hasSelectedEgg,
+    });
+  }),
+);
+
+// egg tap
+playerRoutes.post(
+  '/egg/tap',
+  asyncHandler(async (req, res) => {
+    const playerId = String((req as any).playerId);
+
+    const { count } = req.body as { count?: number };
+
+    const result = await spendEggPoints({ playerId, count });
+
+    if (!result.ok) {
+      return res.status(400).json({ error: result.error });
+    }
+
+    const s = result.state;
+
+    return res.json({
+      ok: true,
+      progress: {
+        pointsTotal: s.pointsTotal,
+        pointsAvailable: s.pointsAvailable,
+        level: s.level,
+        eggStage: s.eggStage,
+        eggSpent: s.eggSpent ?? 0,
+      },
     });
   }),
 );
@@ -172,7 +201,7 @@ playerRoutes.get(
 
     const state = await AvatarState.findOne({
       playerId: new Types.ObjectId(playerId),
-    }).select('pointsTotal pointsAvailable level eggStage skills');
+    }).select('pointsTotal pointsAvailable level eggStage eggSpent skills');
 
     if (!state) return res.status(404).json({ error: 'Progress not found' });
 
@@ -181,6 +210,7 @@ playerRoutes.get(
       pointsAvailable: state.pointsAvailable,
       level: state.level,
       eggStage: state.eggStage,
+      eggSpent: state.eggSpent ?? 0,
       skills: state.skills,
     });
   }),
