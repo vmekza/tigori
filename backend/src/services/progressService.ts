@@ -2,6 +2,9 @@ import { Types } from 'mongoose';
 import { AvatarState } from '../models/AvatarState';
 import { calculateEggStage, calculateLevel } from '../utils/progress';
 import { logEvent } from '../utils/logger';
+import { Player } from '../models/Player';
+
+const EGG_COST_TO_HATCH = 30;
 
 export async function awardPoints(params: {
   playerId: string;
@@ -26,11 +29,12 @@ export async function awardPoints(params: {
   state.pointsTotal += delta;
   state.pointsAvailable += delta;
 
-  // level depends on TOTAL earned
+  // level по pointsTotal
   state.level = calculateLevel(state.pointsTotal);
 
-  // egg stage depends on SPENT points
-  state.eggStage = calculateEggStage(state.eggSpent ?? 0);
+  // eggStage по eggSpent
+  state.eggSpent = state.eggSpent ?? 0;
+  state.eggStage = calculateEggStage(state.eggSpent);
 
   await state.save();
 
@@ -44,28 +48,30 @@ export async function awardPoints(params: {
       pointsAvailable: state.pointsAvailable,
       level: state.level,
       eggStage: state.eggStage,
-      eggSpent: state.eggSpent ?? 0,
+      eggSpent: state.eggSpent,
     },
   });
 
   return state;
 }
 
-// spend points by tapping egg
 export async function spendEggPoints(params: {
   playerId: string;
   count?: number;
 }) {
-  const playerId = params.playerId;
-  const count = Math.max(1, Math.min(10, Number(params.count ?? 1)));
+  const { playerId } = params;
+  const count = Math.max(1, Math.min(10, Math.floor(params.count ?? 1)));
 
   const state = await AvatarState.findOne({
     playerId: new Types.ObjectId(playerId),
   });
-  if (!state) throw new Error('AvatarState not found');
+  if (!state) return { ok: false as const, error: 'AvatarState not found' };
+
+  state.eggSpent = state.eggSpent ?? 0;
+  state.pointsAvailable = state.pointsAvailable ?? 0;
 
   if (state.pointsAvailable < count) {
-    return { ok: false as const, error: 'Not enough points' as const, state };
+    return { ok: false as const, error: 'Not enough points' };
   }
 
   const before = {
@@ -73,19 +79,30 @@ export async function spendEggPoints(params: {
     pointsAvailable: state.pointsAvailable,
     level: state.level,
     eggStage: state.eggStage,
-    eggSpent: state.eggSpent ?? 0,
+    eggSpent: state.eggSpent,
   };
 
   state.pointsAvailable -= count;
-  state.eggSpent = (state.eggSpent ?? 0) + count;
+  state.eggSpent += count;
 
-  // level still only from earned points
   state.level = calculateLevel(state.pointsTotal);
-
-  // egg stage from spent
   state.eggStage = calculateEggStage(state.eggSpent);
 
   await state.save();
+
+  if (state.eggSpent >= EGG_COST_TO_HATCH) {
+    const r = await Player.updateOne(
+      { _id: new Types.ObjectId(playerId), hasHatched: false },
+      { $set: { hasHatched: true } },
+    );
+
+    if (r.modifiedCount > 0) {
+      logEvent('info', 'avatar_hatched', {
+        playerId,
+        eggSpent: state.eggSpent,
+      });
+    }
+  }
 
   logEvent('info', 'egg_points_spent', {
     playerId,

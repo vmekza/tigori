@@ -13,11 +13,11 @@ export const playerRoutes = Router();
 
 playerRoutes.use(requirePlayerAuth);
 
+// egg pick
 playerRoutes.post(
   '/egg',
   asyncHandler(async (req, res) => {
     const playerId = String((req as any).playerId);
-
     const { animal } = req.body as { animal?: string };
 
     const allowed = ['bear', 'fox', 'wolf', 'lynx', 'elk', 'bison'];
@@ -27,25 +27,17 @@ playerRoutes.post(
     }
 
     const player = await Player.findById(playerId);
+    if (!player) return res.status(404).json({ error: 'Player not found' });
 
-    if (!player) {
-      return res.status(404).json({ error: 'Player not found' });
-    }
-
-    // if egg is selected already
     if (player.hasSelectedEgg) {
       return res.status(409).json({ error: 'Egg already selected' });
     }
 
     player.avatarAnimal = animal;
     player.hasSelectedEgg = true;
-
     await player.save();
 
-    logEvent('info', 'egg_selected', {
-      playerId,
-      animal,
-    });
+    logEvent('info', 'egg_selected', { playerId, animal });
 
     return res.json({
       ok: true,
@@ -60,7 +52,6 @@ playerRoutes.post(
   '/egg/tap',
   asyncHandler(async (req, res) => {
     const playerId = String((req as any).playerId);
-
     const { count } = req.body as { count?: number };
 
     const result = await spendEggPoints({ playerId, count });
@@ -69,7 +60,7 @@ playerRoutes.post(
       return res.status(400).json({ error: result.error });
     }
 
-    const s = result.state;
+    const s: any = result.state;
 
     return res.json({
       ok: true,
@@ -84,13 +75,14 @@ playerRoutes.post(
   }),
 );
 
+// profile
 playerRoutes.get(
   '/profile',
   asyncHandler(async (req, res) => {
     const playerId = String((req as any).playerId);
 
     const player = await Player.findById(playerId).select(
-      'firstName lastName avatarAnimal hasSelectedEgg hasHatched teamId',
+      'firstName lastName avatarAnimal hasSelectedEgg hasHatched teamId avatarName avatarNumber',
     );
 
     if (!player) return res.status(404).json({ error: 'Player not found' });
@@ -102,10 +94,53 @@ playerRoutes.get(
       hasSelectedEgg: player.hasSelectedEgg,
       hasHatched: player.hasHatched,
       teamId: player.teamId,
+      avatarName: player.avatarName ?? null,
+      avatarNumber: player.avatarNumber ?? null,
     });
   }),
 );
 
+// customize avatar identity
+playerRoutes.post(
+  '/avatar/customize',
+  asyncHandler(async (req, res) => {
+    const playerId = String((req as any).playerId);
+
+    const { avatarName, avatarNumber } = req.body as {
+      avatarName?: string;
+      avatarNumber?: number;
+    };
+
+    if (!avatarName || avatarName.trim().length < 1) {
+      return res.status(400).json({ error: 'avatarName is required' });
+    }
+    const cleanName = avatarName.trim().slice(0, 20);
+
+    const num = Number(avatarNumber);
+    if (!Number.isFinite(num) || num < 1 || num > 99) {
+      return res.status(400).json({ error: 'avatarNumber must be 1..99' });
+    }
+
+    const player = await Player.findById(playerId);
+    if (!player) return res.status(404).json({ error: 'Player not found' });
+
+    if (!player.hasHatched) {
+      return res.status(409).json({ error: 'Avatar not hatched yet' });
+    }
+
+    player.avatarName = cleanName;
+    player.avatarNumber = Math.floor(num);
+    await player.save();
+
+    return res.json({
+      ok: true,
+      avatarName: player.avatarName,
+      avatarNumber: player.avatarNumber,
+    });
+  }),
+);
+
+// checkins
 playerRoutes.post(
   '/checkins',
   asyncHandler(async (req, res) => {
@@ -159,7 +194,6 @@ playerRoutes.post(
       checkinId: checkin._id.toString(),
     });
 
-    // +10 points
     const state = await awardPoints({ playerId, delta: 10, reason: 'checkin' });
 
     return res.status(201).json({
@@ -170,6 +204,7 @@ playerRoutes.post(
         pointsAvailable: state.pointsAvailable,
         level: state.level,
         eggStage: state.eggStage,
+        eggSpent: state.eggSpent ?? 0,
       },
     });
   }),
@@ -186,14 +221,10 @@ playerRoutes.get(
       dateKey,
     });
 
-    return res.json({
-      dateKey,
-      done: !!exists,
-    });
+    return res.json({ dateKey, done: !!exists });
   }),
 );
 
-// get the progress
 playerRoutes.get(
   '/progress',
   asyncHandler(async (req, res) => {

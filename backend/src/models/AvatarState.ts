@@ -19,9 +19,8 @@ export type AvatarStateAttrs = {
   level: number;
   eggStage: number;
 
-  // ✅ NEW: points spent on egg tapping
+  //points spent on egg tapping
   eggSpent: number;
-
   skills: AvatarSkills;
 };
 
@@ -40,7 +39,6 @@ const AvatarStateSchema = new Schema<AvatarStateAttrs>(
     pointsAvailable: { type: Number, default: 0 },
     level: { type: Number, default: 0 },
     eggStage: { type: Number, default: 0 },
-
     eggSpent: { type: Number, default: 0 },
 
     skills: {

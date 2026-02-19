@@ -14,6 +14,9 @@ export type PlayerAttrs = {
   avatarAnimal?: string;
   hasSelectedEgg: boolean;
   hasHatched: boolean;
+
+  avatarName?: string;
+  avatarNumber?: number;
 };
 
 export type PlayerDoc = HydratedDocument<PlayerAttrs>;
@@ -46,11 +49,13 @@ const PlayerSchema = new Schema<PlayerAttrs>(
     avatarAnimal: { type: String, trim: true },
     hasSelectedEgg: { type: Boolean, default: false },
     hasHatched: { type: Boolean, default: false },
+
+    avatarName: { type: String, trim: true, minlength: 1, maxlength: 20 },
+    avatarNumber: { type: Number, min: 1, max: 99 }, // ✅ 1..99
   },
   { timestamps: true },
 );
 
-// does not allow to create 2 the same players in one team
 PlayerSchema.index({ teamId: 1, firstName: 1, lastName: 1 }, { unique: true });
 
 export const Player: Model<PlayerAttrs> =

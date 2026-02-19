@@ -6,6 +6,8 @@ import {
   ActivityIndicator,
   Modal,
   Animated,
+  TextInput,
+  ScrollView,
 } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import * as SecureStore from 'expo-secure-store';
@@ -27,6 +29,12 @@ type Progress = {
   eggSpent: number;
 };
 
+type Profile = {
+  hasHatched: boolean;
+  avatarName: string | null;
+  avatarNumber: number | null;
+};
+
 const EGG_COST_TO_HATCH = 30;
 
 type TapFx = {
@@ -41,69 +49,93 @@ export default function PlayerHomeScreen() {
 
   const [loading, setLoading] = useState(true);
   const [progress, setProgress] = useState<Progress | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
 
   const [firstName, setFirstName] = useState<string>('Player');
   const [infoModal, setInfoModal] = useState<string | null>(null);
 
-  // tutorial
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
 
-  // check-in status for today
   const [checkinDoneToday, setCheckinDoneToday] = useState(false);
   const [checkinDoneModal, setCheckinDoneModal] = useState(false);
 
-  // hatched modal
   const [hatchedModalOpen, setHatchedModalOpen] = useState(false);
 
   const [tapFx, setTapFx] = useState<TapFx[]>([]);
 
-  // level helpers
+  // avatar name and number modal
+  const [nameModalOpen, setNameModalOpen] = useState(false);
+  const [bearName, setBearName] = useState('');
+  const [bearNumber, setBearNumber] = useState<number | null>(null);
+  const [savingName, setSavingName] = useState(false);
+
   const pointsTotal = progress?.pointsTotal ?? 0;
   const pointsAvailable = progress?.pointsAvailable ?? 0;
 
-  const nextLevelThreshold = useMemo(() => {
-    if (pointsTotal < 30) return 30;
-    if (pointsTotal < 200) return 200;
-    if (pointsTotal < 500) return 500;
-    return null;
-  }, [pointsTotal]);
-
-  const nextLevelIn = useMemo(() => {
-    if (nextLevelThreshold == null) return 0;
-    return Math.max(0, nextLevelThreshold - pointsTotal);
-  }, [nextLevelThreshold, pointsTotal]);
-
-  // egg progress bar:
   const eggSpent = progress?.eggSpent ?? 0;
+  const isHatched = eggSpent >= EGG_COST_TO_HATCH;
 
+  // egg visuals by spent
+  const eggSource = useMemo(() => {
+    if (eggSpent >= 30) return babyBear;
+    if (eggSpent >= 20) return eggHardCracks;
+    if (eggSpent >= 10) return eggCracks;
+    return eggWhole;
+  }, [eggSpent]);
+
+  // hatch bar (0..100)
   const eggProgressPercent = useMemo(() => {
     const pct = Math.floor((eggSpent / EGG_COST_TO_HATCH) * 100);
     return Math.max(0, Math.min(100, pct));
   }, [eggSpent]);
 
-  // egg visuals based on eggSpent
-  const eggSource = useMemo(() => {
-    if (eggSpent >= 30) return babyBear; // hatched -> baby appears
-    if (eggSpent >= 20) return eggHardCracks; // strong cracks
-    if (eggSpent >= 10) return eggCracks; // light cracks
-    return eggWhole; // whole
-  }, [eggSpent]);
+  // level bar
+  const levelProgressPercent = useMemo(() => {
+    // level thresholds
+    if (pointsTotal >= 500) return 100;
 
-  // tutorial key helper
+    let start = 0;
+    let end = 30;
+
+    if (pointsTotal >= 200) {
+      start = 200;
+      end = 500;
+    } else if (pointsTotal >= 30) {
+      start = 30;
+      end = 200;
+    }
+
+    const range = end - start;
+    const inside = pointsTotal - start;
+    return Math.max(0, Math.min(100, Math.floor((inside / range) * 100)));
+  }, [pointsTotal]);
+
+  const barPercent = isHatched ? levelProgressPercent : eggProgressPercent;
+  const barLabel = isHatched ? 'Level progress' : 'Hatch progress';
+
+  const hintText = useMemo(() => {
+    if (!isHatched) return 'Tap the egg to spend points and hatch it.';
+    return 'Tap your Bear to spend points and grow.';
+  }, [isHatched]);
+
+  const nextLevelIn = useMemo(() => {
+    if (pointsTotal < 30) return 30 - pointsTotal;
+    if (pointsTotal < 200) return 200 - pointsTotal;
+    if (pointsTotal < 500) return 500 - pointsTotal;
+    return 0;
+  }, [pointsTotal]);
+
   const getTutorialKey = useCallback(async () => {
     const playerId = await SecureStore.getItemAsync('playerId');
-    if (playerId && playerId.trim().length > 0) {
+    if (playerId && playerId.trim().length > 0)
       return `playerTutorialDone_${playerId}`;
-    }
     return 'playerTutorialDone';
   }, []);
 
-  // hatched modal key (one-time per player)
   const getHatchedKey = useCallback(async () => {
     const playerId = await SecureStore.getItemAsync('playerId');
-    if (playerId && playerId.trim().length > 0) {
+    if (playerId && playerId.trim().length > 0)
       return `playerHatchedShown_${playerId}`;
-    }
     return 'playerHatchedShown';
   }, []);
 
@@ -120,30 +152,44 @@ export default function PlayerHomeScreen() {
         return;
       }
 
-      // progress
       const res = await fetch(`${API_URL}/player/progress`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      const data = await res.json();
-
-      if (res.ok) setProgress(data);
+      const progData = await res.json();
+      if (res.ok) setProgress(progData);
       else setProgress(null);
 
-      // check-in today
+      const profRes = await fetch(`${API_URL}/player/profile`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const profData = await profRes.json();
+      if (profRes.ok) {
+        const p: Profile = {
+          hasHatched: !!profData.hasHatched,
+          avatarName: profData.avatarName ?? null,
+          avatarNumber: profData.avatarNumber ?? null,
+        };
+        setProfile(p);
+
+        // if hatched and there no name nor number
+        const hatchedNow = (progData?.eggSpent ?? 0) >= 30;
+        if (hatchedNow && (!p.avatarName || p.avatarNumber == null)) {
+          setNameModalOpen(true);
+        }
+      }
+
       const checkRes = await fetch(`${API_URL}/player/checkins/today`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const checkData = await checkRes.json();
-      if (checkRes.ok) setCheckinDoneToday(!!checkData.done);
-      else setCheckinDoneToday(false);
+      setCheckinDoneToday(checkRes.ok ? !!checkData.done : false);
 
-      // tutorial
       const tutKey = await getTutorialKey();
       const tutDone = await SecureStore.getItemAsync(tutKey);
-      if (!tutDone) setTutorialStep(0);
-      else setTutorialStep(null);
+      setTutorialStep(!tutDone ? 0 : null);
     } catch {
       setProgress(null);
+      setProfile(null);
       setCheckinDoneToday(false);
       setTutorialStep(null);
     } finally {
@@ -171,26 +217,22 @@ export default function PlayerHomeScreen() {
     setTutorialStep(null);
   }
 
-  const spawnMinusOne = useCallback(
-    (x: number, y: number) => {
-      const id = `${Date.now()}_${Math.random()}`;
-      const anim = new Animated.Value(0);
+  const spawnMinusOne = useCallback((x: number, y: number) => {
+    const id = `${Date.now()}_${Math.random()}`;
+    const anim = new Animated.Value(0);
 
-      const fx: TapFx = { id, x, y, anim };
-      setTapFx((prev) => [...prev, fx]);
+    const fx: TapFx = { id, x, y, anim };
+    setTapFx((prev) => [...prev, fx]);
 
-      Animated.timing(anim, {
-        toValue: 1,
-        duration: 650,
-        useNativeDriver: true,
-      }).start(() => {
-        setTapFx((prev) => prev.filter((p) => p.id !== id));
-      });
-    },
-    [setTapFx],
-  );
+    Animated.timing(anim, {
+      toValue: 1,
+      duration: 650,
+      useNativeDriver: true,
+    }).start(() => {
+      setTapFx((prev) => prev.filter((p) => p.id !== id));
+    });
+  }, []);
 
-  // tap egg: spend 1 point
   const tapEgg = useCallback(async () => {
     try {
       const token = await SecureStore.getItemAsync('token');
@@ -208,24 +250,20 @@ export default function PlayerHomeScreen() {
         body: JSON.stringify({ count: 1 }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setInfoModal(data?.error ?? 'Not enough points');
+        setInfoModal(data?.error ?? `Not enough points (HTTP ${res.status})`);
         return;
       }
 
-      if (data?.progress) {
-        setProgress(data.progress);
-      } else {
-        loadHome();
-      }
-    } catch {
-      setInfoModal('Network error');
+      if (data?.progress) setProgress(data.progress);
+      else loadHome();
+    } catch (e: any) {
+      setInfoModal(`Network error: ${e?.message ?? 'Unknown error'}`);
     }
   }, [router, loadHome]);
 
-  // show “Hurrah!” once when eggSpent reaches 30+
   useEffect(() => {
     async function maybeShowHatched() {
       if (!progress) return;
@@ -239,9 +277,83 @@ export default function PlayerHomeScreen() {
         await SecureStore.setItemAsync(key, 'yes');
       }
     }
-
     maybeShowHatched();
   }, [progress?.eggSpent, progress, getHatchedKey]);
+
+  const suggestedNames = useMemo(
+    () => [
+      'Storm',
+      'Ice',
+      'Koda',
+      'Blaze',
+      'Shadow',
+      'Nova',
+      'Frost',
+      'Rocket',
+      'Ace',
+      'Thunder',
+    ],
+    [],
+  );
+
+  const surpriseName = useCallback(() => {
+    const pick =
+      suggestedNames[Math.floor(Math.random() * suggestedNames.length)];
+    setBearName(pick);
+  }, [suggestedNames]);
+
+  // save avatar name and number
+  const saveAvatarIdentity = useCallback(async () => {
+    if (!bearName.trim()) {
+      setInfoModal('Pick a name for your Bear 🙂');
+      return;
+    }
+    if (bearNumber == null) {
+      setInfoModal('Pick a number 🙂');
+      return;
+    }
+
+    setSavingName(true);
+    try {
+      const token = await SecureStore.getItemAsync('token');
+      if (!token) {
+        setInfoModal('No token. Please log in again.');
+        return;
+      }
+
+      const res = await fetch(`${API_URL}/player/avatar/customize`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          avatarName: bearName.trim(),
+          avatarNumber: bearNumber,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setInfoModal(data?.error ?? `Error saving (HTTP ${res.status})`);
+        return;
+      }
+
+      setProfile((prev) => ({
+        ...(prev ?? {}),
+        hasHatched: true,
+        avatarName: data.avatarName,
+        avatarNumber: data.avatarNumber,
+      }));
+
+      setNameModalOpen(false);
+    } catch (e: any) {
+      setInfoModal(`Network error: ${e?.message ?? 'Unknown error'}`);
+    } finally {
+      setSavingName(false);
+    }
+  }, [bearName, bearNumber]);
 
   if (loading) {
     return (
@@ -253,14 +365,18 @@ export default function PlayerHomeScreen() {
 
   return (
     <View className='flex-1 bg-[#F0F8FF]'>
-      {/* Greeting */}
       <View className='px-6 pt-20'>
         <AppText weight='bold' className='text-3xl text-black/80'>
           Hi, {firstName}!
         </AppText>
+
+        {profile?.avatarName && profile?.avatarNumber != null && (
+          <AppText className='text-black/55 mt-2'>
+            {profile.avatarName} #{profile.avatarNumber}
+          </AppText>
+        )}
       </View>
 
-      {/* Card */}
       <View
         className='mx-6 mt-6 bg-white rounded-3xl'
         style={{
@@ -271,7 +387,6 @@ export default function PlayerHomeScreen() {
           elevation: 3,
         }}
       >
-        {/* Next level + stats */}
         <View className='flex-row justify-between'>
           <Pressable
             onPress={() =>
@@ -308,7 +423,6 @@ export default function PlayerHomeScreen() {
           </Pressable>
         </View>
 
-        {/* Points */}
         <View className='mt-5 items-center'>
           <AppText className='text-black/50'>Points:</AppText>
           <AppText weight='bold' className='text-3xl text-black/80'>
@@ -316,13 +430,11 @@ export default function PlayerHomeScreen() {
           </AppText>
         </View>
 
-        {/* Egg progress bar (from spent taps) */}
+        {/* ✅ PROGRESS BAR */}
         <View className='mt-4'>
           <View className='flex-row justify-between'>
-            <AppText className='text-black/40 text-xs'>
-              {eggProgressPercent}%
-            </AppText>
-            <AppText className='text-black/40 text-xs'>Level progress</AppText>
+            <AppText className='text-black/40 text-xs'>{barPercent}%</AppText>
+            <AppText className='text-black/40 text-xs'>{barLabel}</AppText>
           </View>
 
           <View
@@ -338,23 +450,24 @@ export default function PlayerHomeScreen() {
             <View
               style={{
                 height: '100%',
-                width: `${eggProgressPercent}%`,
+                width: `${barPercent}%`,
                 backgroundColor: '#7A72B8',
               }}
             />
           </View>
 
           <AppText className='text-black/35 text-xs mt-2 text-center'>
-            Tap the egg to spend points and hatch it.
+            {hintText}
           </AppText>
         </View>
 
-        {/* Egg / Baby */}
+        {/* Egg/Bear */}
         <View className='items-center mt-8'>
           <Pressable
-            onPressIn={() => {
+            onPressIn={(e) => {
               if ((progress?.pointsAvailable ?? 0) <= 0) return;
-              spawnMinusOne(120, 120);
+              const { locationX, locationY } = e.nativeEvent;
+              spawnMinusOne(locationX, locationY);
             }}
             onPress={tapEgg}
             style={{
@@ -368,14 +481,7 @@ export default function PlayerHomeScreen() {
           >
             <View
               pointerEvents='none'
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                zIndex: 10,
-              }}
+              style={{ position: 'absolute', inset: 0, zIndex: 10 }}
             >
               {tapFx.map((p) => {
                 const translateY = p.anim.interpolate({
@@ -390,7 +496,7 @@ export default function PlayerHomeScreen() {
 
                 const scale = p.anim.interpolate({
                   inputRange: [0, 0.2, 1],
-                  outputRange: [0.8, 1.0, 1.05],
+                  outputRange: [0.85, 1.0, 1.05],
                 });
 
                 return (
@@ -421,7 +527,7 @@ export default function PlayerHomeScreen() {
           </Pressable>
         </View>
 
-        {/* Check-in button */}
+        {/* Check-in */}
         <Pressable
           disabled={checkinDoneToday}
           onPress={() => {
@@ -478,7 +584,7 @@ export default function PlayerHomeScreen() {
         </View>
       </Modal>
 
-      {/* ✅ Hurrah modal */}
+      {/* Hurrah modal */}
       <Modal visible={hatchedModalOpen} transparent animationType='fade'>
         <View className='flex-1 bg-black/50 items-center justify-center px-8'>
           <View
@@ -494,13 +600,17 @@ export default function PlayerHomeScreen() {
             <AppText weight='semibold' className='text-black/90 text-lg'>
               Hurrah!
             </AppText>
-
             <AppText className='text-black/70 mt-3 text-center'>
               Your Bear hatched!
             </AppText>
 
             <Pressable
-              onPress={() => setHatchedModalOpen(false)}
+              onPress={() => {
+                setHatchedModalOpen(false);
+                if (!profile?.avatarName || profile?.avatarNumber == null) {
+                  setNameModalOpen(true);
+                }
+              }}
               style={{
                 marginTop: 16,
                 backgroundColor: '#7A72B8',
@@ -510,9 +620,151 @@ export default function PlayerHomeScreen() {
               }}
             >
               <AppText weight='medium' className='text-white'>
-                Got it
+                Next
               </AppText>
             </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Name modal */}
+      <Modal visible={nameModalOpen} transparent animationType='fade'>
+        <View className='flex-1 bg-black/50 items-center justify-center px-6'>
+          <View
+            style={{
+              backgroundColor: '#F6FAFF',
+              borderRadius: 18,
+              padding: 18,
+              width: '100%',
+              maxWidth: 420,
+            }}
+          >
+            <AppText
+              weight='semibold'
+              className='text-black/90 text-lg text-center'
+            >
+              Name your Bear 🐻
+            </AppText>
+
+            <AppText className='text-black/60 text-center mt-2'>
+              Pick a name and your jersey number.
+            </AppText>
+
+            <View style={{ marginTop: 14 }}>
+              <AppText className='text-black/70 mb-2'>Bear name</AppText>
+              <TextInput
+                value={bearName}
+                onChangeText={setBearName}
+                placeholder='e.g. Storm'
+                maxLength={20}
+                autoCapitalize='words'
+                style={{
+                  backgroundColor: 'white',
+                  borderRadius: 14,
+                  paddingHorizontal: 14,
+                  paddingVertical: 12,
+                  borderWidth: 1,
+                  borderColor: 'rgba(0,0,0,0.08)',
+                }}
+              />
+
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+                <Pressable
+                  onPress={surpriseName}
+                  style={{
+                    backgroundColor: '#BFE7E6',
+                    paddingVertical: 10,
+                    paddingHorizontal: 14,
+                    borderRadius: 999,
+                  }}
+                >
+                  <AppText className='text-black/75'>Surprise me 🎲</AppText>
+                </Pressable>
+
+                <View
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  {suggestedNames.slice(0, 4).map((n) => (
+                    <Pressable
+                      key={n}
+                      onPress={() => setBearName(n)}
+                      style={{
+                        backgroundColor: 'white',
+                        borderWidth: 1,
+                        borderColor: 'rgba(0,0,0,0.08)',
+                        paddingVertical: 8,
+                        paddingHorizontal: 12,
+                        borderRadius: 999,
+                      }}
+                    >
+                      <AppText className='text-black/70'>{n}</AppText>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            </View>
+
+            <View style={{ marginTop: 14 }}>
+              <AppText className='text-black/70 mb-2'>Jersey number</AppText>
+
+              <ScrollView style={{ maxHeight: 220 }}>
+                <View
+                  style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}
+                >
+                  {Array.from({ length: 99 }, (_, i) => i + 1).map((n) => {
+                    const selected = bearNumber === n;
+                    return (
+                      <Pressable
+                        key={n}
+                        onPress={() => setBearNumber(n)}
+                        style={{
+                          width: '18%',
+                          paddingVertical: 10,
+                          borderRadius: 12,
+                          alignItems: 'center',
+                          backgroundColor: selected ? '#7A72B8' : '#FFFFFF',
+                          borderWidth: 1,
+                          borderColor: selected
+                            ? '#7A72B8'
+                            : 'rgba(0,0,0,0.08)',
+                        }}
+                      >
+                        <AppText
+                          className={selected ? 'text-white' : 'text-black/70'}
+                        >
+                          {n}
+                        </AppText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </ScrollView>
+            </View>
+
+            <Pressable
+              onPress={saveAvatarIdentity}
+              disabled={savingName}
+              style={{
+                marginTop: 16,
+                backgroundColor: savingName ? '#CAC8DD' : '#7A72B8',
+                borderRadius: 999,
+                paddingVertical: 12,
+                alignItems: 'center',
+              }}
+            >
+              <AppText weight='medium' className='text-white'>
+                {savingName ? 'Saving...' : 'Done'}
+              </AppText>
+            </Pressable>
+
+            <AppText className='text-black/35 text-xs mt-10 text-center'>
+              You must choose a name and number to continue.
+            </AppText>
           </View>
         </View>
       </Modal>
@@ -533,7 +785,6 @@ export default function PlayerHomeScreen() {
             <AppText weight='semibold' className='text-black/90 text-lg'>
               Check-in is done for today
             </AppText>
-
             <AppText className='text-center text-black/70 mt-3'>
               Come back tomorrow to earn more points.
             </AppText>
