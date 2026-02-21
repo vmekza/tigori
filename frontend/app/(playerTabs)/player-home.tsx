@@ -27,6 +27,9 @@ type Progress = {
   level: number;
   eggStage: number;
   eggSpent: number;
+
+  // spent after hatch
+  avatarSpent: number;
 };
 
 type Profile = {
@@ -36,6 +39,7 @@ type Profile = {
 };
 
 const EGG_COST_TO_HATCH = 30;
+const AVATAR_GROW_COST = 200;
 
 type TapFx = {
   id: string;
@@ -69,10 +73,10 @@ export default function PlayerHomeScreen() {
   const [bearNumber, setBearNumber] = useState<number | null>(null);
   const [savingName, setSavingName] = useState(false);
 
-  const pointsTotal = progress?.pointsTotal ?? 0;
   const pointsAvailable = progress?.pointsAvailable ?? 0;
-
   const eggSpent = progress?.eggSpent ?? 0;
+  const avatarSpent = progress?.avatarSpent ?? 0;
+
   const isHatched = eggSpent >= EGG_COST_TO_HATCH;
 
   // egg visuals by spent
@@ -83,47 +87,34 @@ export default function PlayerHomeScreen() {
     return eggWhole;
   }, [eggSpent]);
 
-  // hatch bar (0..100)
-  const eggProgressPercent = useMemo(() => {
-    const pct = Math.floor((eggSpent / EGG_COST_TO_HATCH) * 100);
-    return Math.max(0, Math.min(100, pct));
-  }, [eggSpent]);
-
-  // level bar
-  const levelProgressPercent = useMemo(() => {
-    // level thresholds
-    if (pointsTotal >= 500) return 100;
-
-    let start = 0;
-    let end = 30;
-
-    if (pointsTotal >= 200) {
-      start = 200;
-      end = 500;
-    } else if (pointsTotal >= 30) {
-      start = 30;
-      end = 200;
+  // bar percent
+  const barPercent = useMemo(() => {
+    if (!isHatched) {
+      const pct = Math.floor((eggSpent / EGG_COST_TO_HATCH) * 100);
+      return Math.max(0, Math.min(100, pct));
     }
+    const inside = avatarSpent % AVATAR_GROW_COST; // 0..199
+    const pct = Math.floor((inside / AVATAR_GROW_COST) * 100);
+    return Math.max(0, Math.min(100, pct));
+  }, [isHatched, eggSpent, avatarSpent]);
 
-    const range = end - start;
-    const inside = pointsTotal - start;
-    return Math.max(0, Math.min(100, Math.floor((inside / range) * 100)));
-  }, [pointsTotal]);
-
-  const barPercent = isHatched ? levelProgressPercent : eggProgressPercent;
-  const barLabel = isHatched ? 'Level progress' : 'Hatch progress';
+  // bar label and hint
+  const barLabel = isHatched ? 'Growth progress' : 'Hatch progress';
 
   const hintText = useMemo(() => {
     if (!isHatched) return 'Tap the egg to spend points and hatch it.';
     return 'Tap your Bear to spend points and grow.';
   }, [isHatched]);
 
-  const nextLevelIn = useMemo(() => {
-    if (pointsTotal < 30) return 30 - pointsTotal;
-    if (pointsTotal < 200) return 200 - pointsTotal;
-    if (pointsTotal < 500) return 500 - pointsTotal;
-    return 0;
-  }, [pointsTotal]);
+  const nextStepLabel = isHatched ? 'Next level in' : 'Hatch in';
+
+  const nextStepIn = useMemo(() => {
+    if (!isHatched) {
+      return Math.max(0, EGG_COST_TO_HATCH - eggSpent);
+    }
+    const inside = avatarSpent % AVATAR_GROW_COST;
+    return Math.max(0, AVATAR_GROW_COST - inside);
+  }, [isHatched, eggSpent, avatarSpent]);
 
   const getTutorialKey = useCallback(async () => {
     const playerId = await SecureStore.getItemAsync('playerId');
@@ -152,17 +143,31 @@ export default function PlayerHomeScreen() {
         return;
       }
 
+      // progress
       const res = await fetch(`${API_URL}/player/progress`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      const progData = await res.json();
-      if (res.ok) setProgress(progData);
-      else setProgress(null);
+      const progData = await res.json().catch(() => ({}));
 
+      if (res.ok) {
+        setProgress({
+          pointsTotal: progData.pointsTotal ?? 0,
+          pointsAvailable: progData.pointsAvailable ?? 0,
+          level: progData.level ?? 0,
+          eggStage: progData.eggStage ?? 0,
+          eggSpent: progData.eggSpent ?? 0,
+          avatarSpent: progData.avatarSpent ?? 0,
+        });
+      } else {
+        setProgress(null);
+      }
+
+      // profile
       const profRes = await fetch(`${API_URL}/player/profile`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      const profData = await profRes.json();
+      const profData = await profRes.json().catch(() => ({}));
+
       if (profRes.ok) {
         const p: Profile = {
           hasHatched: !!profData.hasHatched,
@@ -171,19 +176,22 @@ export default function PlayerHomeScreen() {
         };
         setProfile(p);
 
-        // if hatched and there no name nor number
         const hatchedNow = (progData?.eggSpent ?? 0) >= 30;
         if (hatchedNow && (!p.avatarName || p.avatarNumber == null)) {
           setNameModalOpen(true);
         }
+      } else {
+        setProfile(null);
       }
 
+      // check-in today
       const checkRes = await fetch(`${API_URL}/player/checkins/today`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      const checkData = await checkRes.json();
+      const checkData = await checkRes.json().catch(() => ({}));
       setCheckinDoneToday(checkRes.ok ? !!checkData.done : false);
 
+      // tutorial
       const tutKey = await getTutorialKey();
       const tutDone = await SecureStore.getItemAsync(tutKey);
       setTutorialStep(!tutDone ? 0 : null);
@@ -233,6 +241,7 @@ export default function PlayerHomeScreen() {
     });
   }, []);
 
+  // tap egg/bear: spend points
   const tapEgg = useCallback(async () => {
     try {
       const token = await SecureStore.getItemAsync('token');
@@ -257,8 +266,18 @@ export default function PlayerHomeScreen() {
         return;
       }
 
-      if (data?.progress) setProgress(data.progress);
-      else loadHome();
+      if (data?.progress) {
+        setProgress({
+          pointsTotal: data.progress.pointsTotal ?? 0,
+          pointsAvailable: data.progress.pointsAvailable ?? 0,
+          level: data.progress.level ?? 0,
+          eggStage: data.progress.eggStage ?? 0,
+          eggSpent: data.progress.eggSpent ?? 0,
+          avatarSpent: data.progress.avatarSpent ?? 0,
+        });
+      } else {
+        loadHome();
+      }
     } catch (e: any) {
       setInfoModal(`Network error: ${e?.message ?? 'Unknown error'}`);
     }
@@ -391,7 +410,9 @@ export default function PlayerHomeScreen() {
           <Pressable
             onPress={() =>
               setInfoModal(
-                'This is how many points you need to reach the next level.',
+                isHatched
+                  ? 'Spend points to fill the growth bar and level up.'
+                  : 'Spend points to hatch your Bear.',
               )
             }
             style={{
@@ -403,9 +424,9 @@ export default function PlayerHomeScreen() {
               alignItems: 'center',
             }}
           >
-            <AppText className='text-black/70 text-sm'>Next level in</AppText>
+            <AppText className='text-black/70 text-sm'>{nextStepLabel}</AppText>
             <AppText weight='bold' className='text-black/80'>
-              {nextLevelIn}
+              {nextStepIn}
             </AppText>
           </Pressable>
 
@@ -430,7 +451,7 @@ export default function PlayerHomeScreen() {
           </AppText>
         </View>
 
-        {/* ✅ PROGRESS BAR */}
+        {/* PROGRESS BAR */}
         <View className='mt-4'>
           <View className='flex-row justify-between'>
             <AppText className='text-black/40 text-xs'>{barPercent}%</AppText>

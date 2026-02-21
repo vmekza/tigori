@@ -18,22 +18,24 @@ export async function awardPoints(params: {
   });
   if (!state) throw new Error('AvatarState not found');
 
+  state.pointsTotal = state.pointsTotal ?? 0;
+  state.pointsAvailable = state.pointsAvailable ?? 0;
+  state.eggSpent = state.eggSpent ?? 0;
+  state.avatarSpent = (state as any).avatarSpent ?? 0;
+
   const before = {
     pointsTotal: state.pointsTotal,
     pointsAvailable: state.pointsAvailable,
     level: state.level,
     eggStage: state.eggStage,
-    eggSpent: state.eggSpent ?? 0,
+    eggSpent: state.eggSpent,
+    avatarSpent: (state as any).avatarSpent ?? 0,
   };
 
   state.pointsTotal += delta;
   state.pointsAvailable += delta;
 
-  // level по pointsTotal
   state.level = calculateLevel(state.pointsTotal);
-
-  // eggStage по eggSpent
-  state.eggSpent = state.eggSpent ?? 0;
   state.eggStage = calculateEggStage(state.eggSpent);
 
   await state.save();
@@ -49,6 +51,7 @@ export async function awardPoints(params: {
       level: state.level,
       eggStage: state.eggStage,
       eggSpent: state.eggSpent,
+      avatarSpent: (state as any).avatarSpent ?? 0,
     },
   });
 
@@ -67,8 +70,10 @@ export async function spendEggPoints(params: {
   });
   if (!state) return { ok: false as const, error: 'AvatarState not found' };
 
-  state.eggSpent = state.eggSpent ?? 0;
   state.pointsAvailable = state.pointsAvailable ?? 0;
+  state.pointsTotal = state.pointsTotal ?? 0;
+  state.eggSpent = state.eggSpent ?? 0;
+  (state as any).avatarSpent = (state as any).avatarSpent ?? 0;
 
   if (state.pointsAvailable < count) {
     return { ok: false as const, error: 'Not enough points' };
@@ -80,16 +85,32 @@ export async function spendEggPoints(params: {
     level: state.level,
     eggStage: state.eggStage,
     eggSpent: state.eggSpent,
+    avatarSpent: (state as any).avatarSpent ?? 0,
   };
 
+  // spend points
   state.pointsAvailable -= count;
-  state.eggSpent += count;
+
+  // split spent counters
+  if (state.eggSpent < EGG_COST_TO_HATCH) {
+    const remainingToHatch = EGG_COST_TO_HATCH - state.eggSpent;
+    const toEgg = Math.min(remainingToHatch, count);
+    const toAvatar = count - toEgg;
+
+    state.eggSpent += toEgg;
+    if (toAvatar > 0) {
+      (state as any).avatarSpent = ((state as any).avatarSpent ?? 0) + toAvatar;
+    }
+  } else {
+    (state as any).avatarSpent = ((state as any).avatarSpent ?? 0) + count;
+  }
 
   state.level = calculateLevel(state.pointsTotal);
   state.eggStage = calculateEggStage(state.eggSpent);
 
   await state.save();
 
+  // mark hatched in Player when reached 30+
   if (state.eggSpent >= EGG_COST_TO_HATCH) {
     const r = await Player.updateOne(
       { _id: new Types.ObjectId(playerId), hasHatched: false },
@@ -104,7 +125,7 @@ export async function spendEggPoints(params: {
     }
   }
 
-  logEvent('info', 'egg_points_spent', {
+  logEvent('info', 'points_spent', {
     playerId,
     count,
     before,
@@ -114,6 +135,7 @@ export async function spendEggPoints(params: {
       level: state.level,
       eggStage: state.eggStage,
       eggSpent: state.eggSpent,
+      avatarSpent: (state as any).avatarSpent ?? 0,
     },
   });
 
