@@ -5,6 +5,8 @@ import mongoose, {
   Types,
 } from 'mongoose';
 
+export type SkillKey = 'skating' | 'stamina' | 'stickSkills' | 'focus';
+
 export type AvatarSkills = {
   skating: number;
   stamina: number;
@@ -24,6 +26,9 @@ export type AvatarStateAttrs = {
 
   // points spent AFTER hatch (bear taps)
   avatarSpent: number;
+
+  // which skill will receive points when tapping bear
+  activeSkill: SkillKey;
 
   skills: AvatarSkills;
 };
@@ -47,6 +52,12 @@ const AvatarStateSchema = new Schema<AvatarStateAttrs>(
 
     eggSpent: { type: Number, default: 0 },
     avatarSpent: { type: Number, default: 0 },
+
+    activeSkill: {
+      type: String,
+      enum: ['skating', 'stamina', 'stickSkills', 'focus'],
+      default: 'skating',
+    },
 
     skills: {
       skating: { type: Number, default: 2 },

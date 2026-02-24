@@ -6,7 +6,11 @@ import { CheckIn } from '../models/CheckIn';
 import { AvatarState } from '../models/AvatarState';
 import { getTodayKeyUTC } from '../utils/dateKey';
 import { logEvent } from '../utils/logger';
-import { awardPoints, spendEggPoints } from '../services/progressService';
+import {
+  awardPoints,
+  spendEggPoints,
+  setActiveSkill,
+} from '../services/progressService';
 import { Player } from '../models/Player';
 
 export const playerRoutes = Router();
@@ -45,7 +49,32 @@ playerRoutes.post(
   }),
 );
 
-// egg tap (spend points)
+// ✅ set which skill will get points when tapping bear
+playerRoutes.post(
+  '/avatar/active-skill',
+  asyncHandler(async (req, res) => {
+    const playerId = String((req as any).playerId);
+    const { skill } = req.body as {
+      skill?: 'skating' | 'stamina' | 'stickSkills' | 'focus';
+    };
+
+    if (!skill) return res.status(400).json({ error: 'skill is required' });
+
+    const result = await setActiveSkill({ playerId, skill });
+    if (!result.ok) return res.status(400).json({ error: result.error });
+
+    const s: any = result.state;
+    return res.json({
+      ok: true,
+      activeSkill: s.activeSkill,
+      skills: s.skills,
+    });
+  }),
+);
+
+// egg/bear tap (spend points)
+// - before hatch: eggSpent
+// - after hatch: avatarSpent + skills[activeSkill]
 playerRoutes.post(
   '/egg/tap',
   asyncHandler(async (req, res) => {
@@ -68,6 +97,8 @@ playerRoutes.post(
         eggStage: s.eggStage,
         eggSpent: s.eggSpent ?? 0,
         avatarSpent: s.avatarSpent ?? 0,
+        activeSkill: s.activeSkill ?? 'skating',
+        skills: s.skills,
       },
     });
   }),
@@ -193,6 +224,8 @@ playerRoutes.post(
         eggStage: state.eggStage,
         eggSpent: state.eggSpent ?? 0,
         avatarSpent: state.avatarSpent ?? 0,
+        activeSkill: state.activeSkill ?? 'skating',
+        skills: state.skills,
       },
     });
   }),
@@ -221,7 +254,7 @@ playerRoutes.get(
     const state: any = await AvatarState.findOne({
       playerId: new Types.ObjectId(playerId),
     }).select(
-      'pointsTotal pointsAvailable level eggStage eggSpent avatarSpent skills',
+      'pointsTotal pointsAvailable level eggStage eggSpent avatarSpent skills activeSkill',
     );
 
     if (!state) return res.status(404).json({ error: 'Progress not found' });
@@ -234,6 +267,7 @@ playerRoutes.get(
       eggSpent: state.eggSpent ?? 0,
       avatarSpent: state.avatarSpent ?? 0,
       skills: state.skills,
+      activeSkill: state.activeSkill ?? 'skating',
     });
   }),
 );

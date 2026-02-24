@@ -19,10 +19,11 @@ export default function PlayerTabsLayout() {
       }}
     >
       <Tabs.Screen name='index' options={{ href: null }} />
+
       <Tabs.Screen
         name='player-home'
         options={{
-          tabBarIcon: ({ focused, size, color }) => (
+          tabBarIcon: ({ focused }) => (
             <Ionicons
               name={focused ? 'home' : 'home-outline'}
               size={28}
@@ -45,6 +46,7 @@ export default function PlayerTabsLayout() {
         }}
       />
 
+      {/* ✅ My Stats (player check-ins) stays in tabs */}
       <Tabs.Screen
         name='player-stats'
         options={{
@@ -57,6 +59,9 @@ export default function PlayerTabsLayout() {
           ),
         }}
       />
+
+      {/* ✅ Avatar stats exists as a screen, but NOT shown in tabs */}
+      <Tabs.Screen name='player-avatar-stats' options={{ href: null }} />
 
       <Tabs.Screen
         name='player-profile'

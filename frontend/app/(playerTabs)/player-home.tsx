@@ -1,3 +1,5 @@
+// app/(playerTabs)/player-home.tsx
+
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import {
   Pressable,
@@ -8,11 +10,15 @@ import {
   Animated,
   TextInput,
   ScrollView,
+  Dimensions,
 } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import * as SecureStore from 'expo-secure-store';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
+
+// Circular progress ring + puck
+import Svg, { Circle, G, Text as SvgText } from 'react-native-svg';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -20,6 +26,15 @@ const eggWhole = require('../../assets/images/egg-placeholder.png');
 const eggCracks = require('../../assets/images/egg-cracks.png');
 const eggHardCracks = require('../../assets/images/egg-hard-cracks.png');
 const babyBear = require('../../assets/images/baby-bear.png');
+
+type SkillKey = 'skating' | 'stamina' | 'stickSkills' | 'focus';
+
+type AvatarSkills = {
+  skating: number;
+  stamina: number;
+  stickSkills: number;
+  focus: number;
+};
 
 type Progress = {
   pointsTotal: number;
@@ -30,6 +45,9 @@ type Progress = {
 
   // spent after hatch
   avatarSpent: number;
+
+  skills: AvatarSkills;
+  activeSkill: SkillKey;
 };
 
 type Profile = {
@@ -48,6 +66,87 @@ type TapFx = {
   anim: Animated.Value;
 };
 
+// progress ring with moving puck
+function CircularProgressWithPuck(props: {
+  percent: number;
+  size: number;
+  stroke: number;
+  puckSize?: number;
+}) {
+  const { percent, size, stroke, puckSize = 28 } = props;
+
+  const clamped = Math.max(0, Math.min(100, percent));
+
+  const r = (size - stroke) / 2;
+  const cx = size / 2;
+  const cy = size / 2;
+
+  const circumference = 2 * Math.PI * r;
+  const dashOffset = circumference - (clamped / 100) * circumference;
+
+  // puck angle: start at top (-90°)
+  const angleDeg = (clamped / 100) * 360 - 90;
+  const angleRad = (angleDeg * Math.PI) / 180;
+
+  const puckX = cx + r * Math.cos(angleRad);
+  const puckY = cy + r * Math.sin(angleRad);
+
+  const label = `${Math.round(clamped)}%`;
+
+  return (
+    <Svg width={size} height={size}>
+      {/* track */}
+      <Circle
+        cx={cx}
+        cy={cy}
+        r={r}
+        stroke={'rgba(0,0,0,0.10)'}
+        strokeWidth={stroke}
+        fill='transparent'
+      />
+
+      {/* progress */}
+      <Circle
+        cx={cx}
+        cy={cy}
+        r={r}
+        stroke={'#7A72B8'}
+        strokeWidth={stroke}
+        fill='transparent'
+        strokeDasharray={`${circumference} ${circumference}`}
+        strokeDashoffset={dashOffset}
+        strokeLinecap='round'
+        rotation={-90}
+        origin={`${cx}, ${cy}`}
+      />
+
+      {/* puck + percent */}
+      <G>
+        {/* shadow */}
+        <Circle
+          cx={puckX}
+          cy={puckY + 1.5}
+          r={puckSize / 2 + 1.5}
+          fill={'rgba(0,0,0,0.10)'}
+        />
+        {/* puck */}
+        <Circle cx={puckX} cy={puckY} r={puckSize / 2} fill={'#0B0F17'} />
+        {/* text */}
+        <SvgText
+          x={puckX}
+          y={puckY + 4}
+          fontSize={10}
+          fontWeight='700'
+          fill={'#FFFFFF'}
+          textAnchor='middle'
+        >
+          {label}
+        </SvgText>
+      </G>
+    </Svg>
+  );
+}
+
 export default function PlayerHomeScreen() {
   const router = useRouter();
 
@@ -64,7 +163,6 @@ export default function PlayerHomeScreen() {
   const [checkinDoneModal, setCheckinDoneModal] = useState(false);
 
   const [hatchedModalOpen, setHatchedModalOpen] = useState(false);
-
   const [tapFx, setTapFx] = useState<TapFx[]>([]);
 
   // avatar name and number modal
@@ -77,9 +175,15 @@ export default function PlayerHomeScreen() {
   const eggSpent = progress?.eggSpent ?? 0;
   const avatarSpent = progress?.avatarSpent ?? 0;
 
+  const skills: AvatarSkills =
+    progress?.skills ??
+    ({ skating: 2, stamina: 2, stickSkills: 2, focus: 2 } as AvatarSkills);
+
+  const activeSkill: SkillKey = (progress?.activeSkill ??
+    'skating') as SkillKey;
+
   const isHatched = eggSpent >= EGG_COST_TO_HATCH;
 
-  // egg visuals by spent
   const eggSource = useMemo(() => {
     if (eggSpent >= 30) return babyBear;
     if (eggSpent >= 20) return eggHardCracks;
@@ -87,34 +191,27 @@ export default function PlayerHomeScreen() {
     return eggWhole;
   }, [eggSpent]);
 
-  // bar percent
-  const barPercent = useMemo(() => {
+  // % ring: egg hatch OR adult growth
+  const ringPercent = useMemo(() => {
     if (!isHatched) {
       const pct = Math.floor((eggSpent / EGG_COST_TO_HATCH) * 100);
       return Math.max(0, Math.min(100, pct));
     }
-    const inside = avatarSpent % AVATAR_GROW_COST; // 0..199
+    const inside = avatarSpent % AVATAR_GROW_COST;
     const pct = Math.floor((inside / AVATAR_GROW_COST) * 100);
     return Math.max(0, Math.min(100, pct));
   }, [isHatched, eggSpent, avatarSpent]);
 
-  // bar label and hint
-  const barLabel = isHatched ? 'Growth progress' : 'Hatch progress';
-
-  const hintText = useMemo(() => {
-    if (!isHatched) return 'Tap the egg to spend points and hatch it.';
-    return 'Tap your Bear to spend points and grow.';
-  }, [isHatched]);
-
-  const nextStepLabel = isHatched ? 'Next level in' : 'Hatch in';
-
   const nextStepIn = useMemo(() => {
-    if (!isHatched) {
-      return Math.max(0, EGG_COST_TO_HATCH - eggSpent);
-    }
+    if (!isHatched) return Math.max(0, EGG_COST_TO_HATCH - eggSpent);
     const inside = avatarSpent % AVATAR_GROW_COST;
     return Math.max(0, AVATAR_GROW_COST - inside);
   }, [isHatched, eggSpent, avatarSpent]);
+
+  const hintText = useMemo(() => {
+    if (!isHatched) return 'Tap to hatch your Bear';
+    return 'Choose a skill, then tap your avatar to train it';
+  }, [isHatched]);
 
   const getTutorialKey = useCallback(async () => {
     const playerId = await SecureStore.getItemAsync('playerId');
@@ -132,7 +229,6 @@ export default function PlayerHomeScreen() {
 
   const loadHome = useCallback(async () => {
     setLoading(true);
-
     try {
       const storedName = await SecureStore.getItemAsync('playerFirstName');
       if (storedName) setFirstName(storedName);
@@ -157,6 +253,13 @@ export default function PlayerHomeScreen() {
           eggStage: progData.eggStage ?? 0,
           eggSpent: progData.eggSpent ?? 0,
           avatarSpent: progData.avatarSpent ?? 0,
+          skills: progData.skills ?? {
+            skating: 2,
+            stamina: 2,
+            stickSkills: 2,
+            focus: 2,
+          },
+          activeSkill: (progData.activeSkill ?? 'skating') as SkillKey,
         });
       } else {
         setProgress(null);
@@ -241,6 +344,46 @@ export default function PlayerHomeScreen() {
     });
   }, []);
 
+  // choose active skill (after hatch)
+  const setSkill = useCallback(
+    async (skill: SkillKey) => {
+      try {
+        const token = await SecureStore.getItemAsync('token');
+        if (!token) {
+          router.replace('/sport-pick');
+          return;
+        }
+
+        const res = await fetch(`${API_URL}/player/avatar/active-skill`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ skill }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setInfoModal(data?.error ?? `Error (HTTP ${res.status})`);
+          return;
+        }
+
+        setProgress((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            activeSkill: (data.activeSkill ?? skill) as SkillKey,
+            skills: data.skills ?? prev.skills,
+          };
+        });
+      } catch (e: any) {
+        setInfoModal(`Network error: ${e?.message ?? 'Unknown error'}`);
+      }
+    },
+    [router],
+  );
+
   // tap egg/bear: spend points
   const tapEgg = useCallback(async () => {
     try {
@@ -267,21 +410,26 @@ export default function PlayerHomeScreen() {
       }
 
       if (data?.progress) {
-        setProgress({
-          pointsTotal: data.progress.pointsTotal ?? 0,
-          pointsAvailable: data.progress.pointsAvailable ?? 0,
-          level: data.progress.level ?? 0,
-          eggStage: data.progress.eggStage ?? 0,
-          eggSpent: data.progress.eggSpent ?? 0,
-          avatarSpent: data.progress.avatarSpent ?? 0,
-        });
+        setProgress((prev) => ({
+          pointsTotal: data.progress.pointsTotal ?? prev?.pointsTotal ?? 0,
+          pointsAvailable:
+            data.progress.pointsAvailable ?? prev?.pointsAvailable ?? 0,
+          level: data.progress.level ?? prev?.level ?? 0,
+          eggStage: data.progress.eggStage ?? prev?.eggStage ?? 0,
+          eggSpent: data.progress.eggSpent ?? prev?.eggSpent ?? 0,
+          avatarSpent: data.progress.avatarSpent ?? prev?.avatarSpent ?? 0,
+          skills: data.progress.skills ?? prev?.skills ?? skills,
+          activeSkill: (data.progress.activeSkill ??
+            prev?.activeSkill ??
+            'skating') as SkillKey,
+        }));
       } else {
         loadHome();
       }
     } catch (e: any) {
       setInfoModal(`Network error: ${e?.message ?? 'Unknown error'}`);
     }
-  }, [router, loadHome]);
+  }, [router, loadHome, skills]);
 
   useEffect(() => {
     async function maybeShowHatched() {
@@ -374,6 +522,16 @@ export default function PlayerHomeScreen() {
     }
   }, [bearName, bearNumber]);
 
+  const skillButtons: { key: SkillKey; label: string }[] = [
+    { key: 'skating', label: 'Skating' },
+    { key: 'stamina', label: 'Stamina' },
+    { key: 'stickSkills', label: 'Stick' },
+    { key: 'focus', label: 'Focus' },
+  ];
+
+  const ringSize = 260;
+  const ringStroke = 14;
+
   if (loading) {
     return (
       <View className='flex-1 bg-[#F0F8FF] items-center justify-center'>
@@ -384,106 +542,187 @@ export default function PlayerHomeScreen() {
 
   return (
     <View className='flex-1 bg-[#F0F8FF]'>
-      <View className='px-6 pt-20'>
-        <AppText weight='bold' className='text-3xl text-black/80'>
-          Hi, {firstName}!
-        </AppText>
+      {/* TOP BAR */}
+      <View className='px-6 pt-16'>
+        <View className='flex-row items-center justify-between'>
+          <View>
+            <AppText weight='bold' className='text-3xl text-black/80'>
+              Hi, {firstName}!
+            </AppText>
 
-        {profile?.avatarName && profile?.avatarNumber != null && (
-          <AppText className='text-black/55 mt-2'>
-            {profile.avatarName} #{profile.avatarNumber}
-          </AppText>
-        )}
-      </View>
+            {profile?.avatarName && profile?.avatarNumber != null && (
+              <AppText className='text-black/55 mt-1'>
+                {profile.avatarName} #{profile.avatarNumber}
+              </AppText>
+            )}
+          </View>
 
-      <View
-        className='mx-6 mt-6 bg-white rounded-3xl'
-        style={{
-          padding: 18,
-          shadowColor: '#000',
-          shadowOpacity: 0.06,
-          shadowRadius: 10,
-          elevation: 3,
-        }}
-      >
-        <View className='flex-row justify-between'>
+          {/* Stats button */}
+          <Pressable
+            onPress={() => router.push('/(playerTabs)/player-avatar-stats')}
+            style={{
+              backgroundColor: '#BFE7E6',
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              borderRadius: 999,
+            }}
+          >
+            <AppText className='text-black/75'>Stats</AppText>
+          </Pressable>
+        </View>
+
+        {/* Points row */}
+        <View
+          style={{
+            marginTop: 14,
+            backgroundColor: 'white',
+            borderRadius: 18,
+            paddingVertical: 12,
+            paddingHorizontal: 14,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            shadowColor: '#000',
+            shadowOpacity: 0.05,
+            shadowRadius: 10,
+            elevation: 2,
+          }}
+        >
+          <View>
+            <AppText className='text-black/45 text-xs'>
+              Points available
+            </AppText>
+            <AppText weight='bold' className='text-black/80 text-2xl'>
+              {pointsAvailable}
+            </AppText>
+          </View>
+
           <Pressable
             onPress={() =>
               setInfoModal(
-                isHatched
-                  ? 'Spend points to fill the growth bar and level up.'
-                  : 'Spend points to hatch your Bear.',
+                !isHatched
+                  ? 'Tap to spend points and hatch your Bear.'
+                  : 'Choose a skill and tap to train it.',
               )
             }
             style={{
-              backgroundColor: '#BFE7E6',
-              paddingVertical: 10,
-              paddingHorizontal: 18,
+              backgroundColor: '#F3F6FF',
               borderRadius: 999,
-              minWidth: 140,
-              alignItems: 'center',
+              paddingVertical: 10,
+              paddingHorizontal: 14,
+              borderWidth: 1,
+              borderColor: 'rgba(0,0,0,0.06)',
             }}
           >
-            <AppText className='text-black/70 text-sm'>{nextStepLabel}</AppText>
-            <AppText weight='bold' className='text-black/80'>
-              {nextStepIn}
+            <AppText className='text-black/70 text-xs'>
+              Next level in {nextStepIn} points
             </AppText>
           </Pressable>
-
-          <Pressable
-            onPress={() => router.push('/(playerTabs)/player-stats')}
-            style={{
-              backgroundColor: '#BFE7E6',
-              paddingVertical: 14,
-              paddingHorizontal: 26,
-              borderRadius: 999,
-              alignItems: 'center',
-            }}
-          >
-            <AppText className='text-black/70'>Stats</AppText>
-          </Pressable>
         </View>
+      </View>
 
-        <View className='mt-5 items-center'>
-          <AppText className='text-black/50'>Points:</AppText>
-          <AppText weight='bold' className='text-3xl text-black/80'>
-            {pointsAvailable}
-          </AppText>
-        </View>
-
-        {/* PROGRESS BAR */}
-        <View className='mt-4'>
-          <View className='flex-row justify-between'>
-            <AppText className='text-black/40 text-xs'>{barPercent}%</AppText>
-            <AppText className='text-black/40 text-xs'>{barLabel}</AppText>
-          </View>
-
+      {/* CENTER AREA */}
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: 16,
+          paddingTop: 10,
+        }}
+      >
+        {/* Skill picker (no % here, only level numbers) */}
+        {isHatched && (
           <View
             style={{
-              marginTop: 10,
-              height: 14,
               width: '100%',
-              borderRadius: 999,
-              backgroundColor: '#E9EDF2',
-              overflow: 'hidden',
+              maxWidth: 420,
+              marginBottom: 14,
+              backgroundColor: 'white',
+              borderRadius: 22,
+              padding: 14,
+              shadowColor: '#000',
+              shadowOpacity: 0.05,
+              shadowRadius: 10,
+              elevation: 2,
             }}
           >
+            <AppText
+              className='text-black/60 text-center'
+              style={{ marginBottom: 10 }}
+            >
+              Training today
+            </AppText>
+
             <View
               style={{
-                height: '100%',
-                width: `${barPercent}%`,
-                backgroundColor: '#7A72B8',
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: 10,
+                justifyContent: 'center',
               }}
+            >
+              {skillButtons.map((b) => {
+                const selected = activeSkill === b.key;
+                return (
+                  <Pressable
+                    key={b.key}
+                    onPress={() => setSkill(b.key)}
+                    style={{
+                      minWidth: '46%',
+                      backgroundColor: selected ? '#7A72B8' : '#FFFFFF',
+                      borderRadius: 16,
+                      paddingVertical: 12,
+                      paddingHorizontal: 12,
+                      borderWidth: 1,
+                      borderColor: selected ? '#7A72B8' : 'rgba(0,0,0,0.08)',
+                    }}
+                  >
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <AppText
+                        className={selected ? 'text-white' : 'text-black/75'}
+                      >
+                        {b.label}
+                      </AppText>
+
+                      <AppText
+                        weight='bold'
+                        className={selected ? 'text-white' : 'text-black/70'}
+                      >
+                        {skills[b.key]}
+                      </AppText>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
+        {/* Avatar and progress bar */}
+        <View
+          style={{
+            width: ringSize,
+            height: ringSize,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View style={{ position: 'absolute' }}>
+            <CircularProgressWithPuck
+              percent={ringPercent}
+              size={ringSize}
+              stroke={ringStroke}
+              puckSize={28}
             />
           </View>
 
-          <AppText className='text-black/35 text-xs mt-2 text-center'>
-            {hintText}
-          </AppText>
-        </View>
-
-        {/* Egg/Bear */}
-        <View className='items-center mt-8'>
           <Pressable
             onPressIn={(e) => {
               if ((progress?.pointsAvailable ?? 0) <= 0) return;
@@ -492,14 +731,15 @@ export default function PlayerHomeScreen() {
             }}
             onPress={tapEgg}
             style={{
-              width: 240,
-              height: 240,
-              borderRadius: 120,
+              width: ringSize - 44,
+              height: ringSize - 44,
+              borderRadius: (ringSize - 44) / 2,
               alignItems: 'center',
               justifyContent: 'center',
               backgroundColor: 'rgba(0,0,0,0.03)',
             }}
           >
+            {/* -1 fx */}
             <View
               pointerEvents='none'
               style={{ position: 'absolute', inset: 0, zIndex: 10 }}
@@ -548,7 +788,13 @@ export default function PlayerHomeScreen() {
           </Pressable>
         </View>
 
-        {/* Check-in */}
+        <AppText className='text-black/40 text-xs mt-4 text-center'>
+          {hintText}
+        </AppText>
+      </View>
+
+      {/* BOTTOM */}
+      <View style={{ paddingHorizontal: 24, paddingBottom: 22, paddingTop: 6 }}>
         <Pressable
           disabled={checkinDoneToday}
           onPress={() => {
@@ -556,14 +802,17 @@ export default function PlayerHomeScreen() {
               setCheckinDoneModal(true);
               return;
             }
-            router.replace('/(playerTabs)/player-checkin');
+            router.push('/(playerTabs)/player-checkin');
           }}
           style={{
-            marginTop: 20,
             backgroundColor: checkinDoneToday ? '#CAC8DD' : '#7A72B8',
             borderRadius: 999,
             paddingVertical: 18,
             alignItems: 'center',
+            shadowColor: '#000',
+            shadowOpacity: 0.08,
+            shadowRadius: 12,
+            elevation: 4,
           }}
         >
           <AppText weight='medium' className='text-white text-lg'>
@@ -664,7 +913,7 @@ export default function PlayerHomeScreen() {
               weight='semibold'
               className='text-black/90 text-lg text-center'
             >
-              Name your Bear 🐻
+              Name your Bear
             </AppText>
 
             <AppText className='text-black/60 text-center mt-2'>
