@@ -73,11 +73,11 @@ export default function PlayerCheckinScreen() {
   const [checking, setChecking] = useState(true); // ✅ NEW: initial check
   const [error, setError] = useState<string | null>(null);
 
-  // ✅ NEW: if check-in already submitted today
+  // if check-in already submitted today
   const [doneToday, setDoneToday] = useState(false);
   const [doneModalOpen, setDoneModalOpen] = useState(false);
 
-  // ✅ when screen opens -> ask backend if done today
+  // when screen opens ask backend if done today
   useEffect(() => {
     let alive = true;
 
@@ -267,7 +267,7 @@ export default function PlayerCheckinScreen() {
             </Pressable>
           </View>
 
-          {/* ✅ small hint if already done */}
+          {/* small hint if already done */}
           {doneToday && (
             <AppText className='text-center text-black/50 mt-4'>
               You already submitted today&apos;s check-in ✅

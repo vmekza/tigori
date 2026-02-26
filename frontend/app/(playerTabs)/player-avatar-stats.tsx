@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { JSX, useCallback, useEffect, useMemo, useState } from 'react';
 import { View, ActivityIndicator, Pressable } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import * as SecureStore from 'expo-secure-store';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -24,6 +25,54 @@ type Profile = {
 };
 
 const AVATAR_GROW_COST = 200;
+
+const SKILL_KEYS: SkillKey[] = ['skating', 'stamina', 'stickSkills', 'focus'];
+
+const SKILL_META: Record<
+  SkillKey,
+  {
+    label: string;
+    helper: string;
+    icon: (props: { size: number; color: string }) => JSX.Element;
+  }
+> = {
+  skating: {
+    label: 'Skating',
+    helper: 'Speed & edges',
+    icon: ({ size, color }) => (
+      <MaterialCommunityIcons name={'skate' as any} size={size} color={color} />
+    ),
+  },
+  stamina: {
+    label: 'Stamina',
+    helper: 'Endurance',
+    icon: ({ size, color }) => (
+      <Ionicons name='heart-outline' size={size} color={color} />
+    ),
+  },
+  stickSkills: {
+    label: 'Stickhandling',
+    helper: 'Puck control',
+    icon: ({ size, color }) => (
+      <MaterialCommunityIcons
+        name={'hockey-sticks' as any}
+        size={size}
+        color={color}
+      />
+    ),
+  },
+  focus: {
+    label: 'Focus',
+    helper: 'Decision making',
+    icon: ({ size, color }) => (
+      <Ionicons name='eye-outline' size={size} color={color} />
+    ),
+  },
+};
+
+function clamp(n: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, n));
+}
 
 export default function PlayerAvatarStatsScreen() {
   const router = useRouter();
@@ -94,10 +143,11 @@ export default function PlayerAvatarStatsScreen() {
     return s.skating + s.stamina + s.stickSkills + s.focus;
   }, [progress?.skills]);
 
+  // growth percent stays
   const growthPercent = useMemo(() => {
     const spent = progress?.avatarSpent ?? 0;
     const inside = spent % AVATAR_GROW_COST;
-    return Math.floor((inside / AVATAR_GROW_COST) * 100);
+    return clamp(Math.floor((inside / AVATAR_GROW_COST) * 100), 0, 100);
   }, [progress?.avatarSpent]);
 
   if (loading) {
@@ -146,39 +196,98 @@ export default function PlayerAvatarStatsScreen() {
         </AppText>
 
         <View className='mt-4' style={{ gap: 10 }}>
-          {(['skating', 'stamina', 'stickSkills', 'focus'] as SkillKey[]).map(
-            (k) => {
-              const v = progress?.skills?.[k] ?? 0;
-              const pct =
-                totalSkills > 0 ? Math.round((v / totalSkills) * 100) : 0;
+          {SKILL_KEYS.map((k) => {
+            const v = progress?.skills?.[k] ?? 0;
+            const isActive = progress?.activeSkill === k;
 
-              return (
+            const iconColor = isActive ? '#7A72B8' : 'rgba(0,0,0,0.55)';
+            const meta = SKILL_META[k];
+
+            return (
+              <View
+                key={k}
+                style={{
+                  paddingVertical: 12,
+                  paddingHorizontal: 12,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: 'rgba(0,0,0,0.06)',
+                  backgroundColor: isActive
+                    ? 'rgba(122,114,184,0.10)'
+                    : 'white',
+                }}
+              >
                 <View
-                  key={k}
                   style={{
-                    paddingVertical: 10,
-                    paddingHorizontal: 12,
-                    borderRadius: 16,
-                    borderWidth: 1,
-                    borderColor: 'rgba(0,0,0,0.06)',
-                    backgroundColor:
-                      progress?.activeSkill === k
-                        ? 'rgba(122,114,184,0.10)'
-                        : 'white',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
                   }}
                 >
-                  <AppText className='text-black/80'>
-                    {k}: {v}
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 12,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: isActive
+                          ? 'rgba(122,114,184,0.14)'
+                          : 'rgba(0,0,0,0.04)',
+                      }}
+                    >
+                      {meta.icon({ size: 18, color: iconColor })}
+                    </View>
+
+                    <View>
+                      <AppText className='text-black/80'>{meta.label}</AppText>
+                      <AppText className='text-black/45 text-xs mt-0.5'>
+                        {meta.helper}
+                      </AppText>
+                    </View>
+                  </View>
+
+                  {/* points */}
+                  <AppText weight='semibold' className='text-black/80'>
+                    {v}
                   </AppText>
-                  {progress?.activeSkill === k && (
-                    <AppText className='text-black/45 text-xs mt-1'>
+                </View>
+
+                {isActive && (
+                  <View
+                    style={{
+                      marginTop: 10,
+                      alignSelf: 'flex-start',
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                      backgroundColor: 'rgba(122,114,184,0.18)',
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Ionicons
+                      name='sparkles-outline'
+                      size={14}
+                      color='#7A72B8'
+                    />
+                    <AppText className='text-black/55 text-xs'>
                       Active training skill
                     </AppText>
-                  )}
-                </View>
-              );
-            },
-          )}
+                  </View>
+                )}
+              </View>
+            );
+          })}
         </View>
 
         <Pressable

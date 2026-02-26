@@ -1,5 +1,3 @@
-// app/(playerTabs)/player-home.tsx
-
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import {
   Pressable,
@@ -10,12 +8,12 @@ import {
   Animated,
   TextInput,
   ScrollView,
-  Dimensions,
 } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import * as SecureStore from 'expo-secure-store';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
+import LottieView from 'lottie-react-native';
 
 // Circular progress ring + puck
 import Svg, { Circle, G, Text as SvgText } from 'react-native-svg';
@@ -25,7 +23,9 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL;
 const eggWhole = require('../../assets/images/egg-placeholder.png');
 const eggCracks = require('../../assets/images/egg-cracks.png');
 const eggHardCracks = require('../../assets/images/egg-hard-cracks.png');
-const babyBear = require('../../assets/images/baby-bear.png');
+
+const babyBearAnim = require('../../assets/lottie/baby-bear.json');
+const babyBearSpeedAnim = require('../../assets/lottie/baby-bear-speed.json');
 
 type SkillKey = 'skating' | 'stamina' | 'stickSkills' | 'focus';
 
@@ -171,6 +171,10 @@ export default function PlayerHomeScreen() {
   const [bearNumber, setBearNumber] = useState<number | null>(null);
   const [savingName, setSavingName] = useState(false);
 
+  // animation mode
+  const [bearMode, setBearMode] = useState<'idle' | 'speed'>('idle');
+  const [bearAnimKey, setBearAnimKey] = useState(0);
+
   const pointsAvailable = progress?.pointsAvailable ?? 0;
   const eggSpent = progress?.eggSpent ?? 0;
   const avatarSpent = progress?.avatarSpent ?? 0;
@@ -184,8 +188,15 @@ export default function PlayerHomeScreen() {
 
   const isHatched = eggSpent >= EGG_COST_TO_HATCH;
 
+  // if not hatched, always idle
+  useEffect(() => {
+    if (!isHatched) {
+      setBearMode('idle');
+      setBearAnimKey((k) => k + 1);
+    }
+  }, [isHatched]);
+
   const eggSource = useMemo(() => {
-    if (eggSpent >= 30) return babyBear;
     if (eggSpent >= 20) return eggHardCracks;
     if (eggSpent >= 10) return eggCracks;
     return eggWhole;
@@ -631,7 +642,7 @@ export default function PlayerHomeScreen() {
           paddingTop: 10,
         }}
       >
-        {/* Skill picker (no % here, only level numbers) */}
+        {/* Skill picker */}
         {isHatched && (
           <View
             style={{
@@ -726,6 +737,13 @@ export default function PlayerHomeScreen() {
           <Pressable
             onPressIn={(e) => {
               if ((progress?.pointsAvailable ?? 0) <= 0) return;
+
+              // switch to speed when hatched and tap happens
+              if (isHatched) {
+                setBearMode('speed');
+                setBearAnimKey((k) => k + 1); // restart animation
+              }
+
               const { locationX, locationY } = e.nativeEvent;
               spawnMinusOne(locationX, locationY);
             }}
@@ -780,11 +798,29 @@ export default function PlayerHomeScreen() {
               })}
             </View>
 
-            <Image
-              source={eggSource}
-              style={{ width: 170, height: 210 }}
-              resizeMode='contain'
-            />
+            {/* Egg or Bear */}
+            {isHatched ? (
+              <LottieView
+                key={`bear-${bearMode}-${bearAnimKey}`}
+                source={bearMode === 'idle' ? babyBearAnim : babyBearSpeedAnim}
+                autoPlay
+                loop={bearMode === 'idle'}
+                onAnimationFinish={() => {
+                  if (bearMode === 'speed') {
+                    setBearMode('idle');
+                    setBearAnimKey((k) => k + 1);
+                  }
+                }}
+                resizeMode='contain'
+                style={{ width: 170, height: 210 }}
+              />
+            ) : (
+              <Image
+                source={eggSource}
+                style={{ width: 170, height: 210 }}
+                resizeMode='contain'
+              />
+            )}
           </Pressable>
         </View>
 

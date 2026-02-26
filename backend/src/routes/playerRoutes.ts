@@ -49,7 +49,7 @@ playerRoutes.post(
   }),
 );
 
-// ✅ set which skill will get points when tapping bear
+// set which skill will get points when tapping bear
 playerRoutes.post(
   '/avatar/active-skill',
   asyncHandler(async (req, res) => {
