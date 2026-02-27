@@ -247,6 +247,122 @@ playerRoutes.get(
 );
 
 playerRoutes.get(
+  '/checkins/stats',
+  asyncHandler(async (req, res) => {
+    const playerId = String((req as any).playerId);
+
+    const range = String(req.query.range ?? '');
+    const fromQ = String(req.query.from ?? '');
+    const toQ = String(req.query.to ?? '');
+
+    const toDateKeyUTC = (d: Date) => d.toISOString().slice(0, 10);
+    const parseDateKeyUTC = (k: string) => new Date(`${k}T00:00:00.000Z`);
+
+    const todayKey = getTodayKeyUTC();
+
+    let fromKey: string | null = null;
+    let toKey: string | null = null;
+
+    const rangeDaysMap: Record<string, number> = {
+      '7d': 7,
+      '30d': 30,
+      '90d': 90,
+    };
+
+    if (range && range !== 'all') {
+      const days = rangeDaysMap[range];
+      if (!days) return res.status(400).json({ error: 'Invalid range' });
+
+      const to = parseDateKeyUTC(todayKey);
+      const from = new Date(to);
+      from.setUTCDate(from.getUTCDate() - (days - 1));
+
+      fromKey = toDateKeyUTC(from);
+      toKey = todayKey;
+    } else if (range === 'all') {
+      fromKey = null;
+      toKey = null;
+    } else {
+      // custom: from/to
+      const re = /^\d{4}-\d{2}-\d{2}$/;
+      if (!re.test(fromQ) || !re.test(toQ)) {
+        return res.status(400).json({ error: 'from/to must be YYYY-MM-DD' });
+      }
+      fromKey = fromQ;
+      toKey = toQ;
+      if (fromKey > toKey) {
+        return res.status(400).json({ error: 'from must be <= to' });
+      }
+    }
+
+    const q: any = { playerId: new Types.ObjectId(playerId) };
+    if (fromKey && toKey) {
+      q.dateKey = { $gte: fromKey, $lte: toKey };
+    }
+
+    const checkins = await CheckIn.find(q)
+      .select('dateKey sleepQuality stressLoad energy')
+      .sort({ dateKey: 1 })
+      .lean();
+
+    const count = checkins.length;
+
+    const sum = checkins.reduce(
+      (acc, c: any) => {
+        acc.sleep += Number(c.sleepQuality ?? 0);
+        acc.stress += Number(c.stressLoad ?? 0);
+        acc.energy += Number(c.energy ?? 0);
+        return acc;
+      },
+      { sleep: 0, stress: 0, energy: 0 },
+    );
+
+    const avgSleep = count ? Math.round((sum.sleep / count) * 10) / 10 : 0;
+    const avgStress = count ? Math.round((sum.stress / count) * 10) / 10 : 0;
+    const avgEnergy = count ? Math.round((sum.energy / count) * 10) / 10 : 0;
+
+    // streaks inside returned dataset
+    let bestStreak = 0;
+    let cur = 0;
+    for (let i = 0; i < checkins.length; i++) {
+      if (i === 0) {
+        cur = 1;
+      } else {
+        const prev = parseDateKeyUTC((checkins[i - 1] as any).dateKey);
+        const now = parseDateKeyUTC((checkins[i] as any).dateKey);
+        const diffDays = Math.round((+now - +prev) / (24 * 3600 * 1000));
+        cur = diffDays === 1 ? cur + 1 : 1;
+      }
+      bestStreak = Math.max(bestStreak, cur);
+    }
+
+    // current streak
+    let currentStreak = 0;
+    for (let i = checkins.length - 1; i >= 0; i--) {
+      if (i === checkins.length - 1) {
+        currentStreak = 1;
+      } else {
+        const next = parseDateKeyUTC((checkins[i + 1] as any).dateKey);
+        const now = parseDateKeyUTC((checkins[i] as any).dateKey);
+        const diffDays = Math.round((+next - +now) / (24 * 3600 * 1000));
+        if (diffDays === 1) currentStreak += 1;
+        else break;
+      }
+    }
+
+    return res.json({
+      ok: true,
+      range: { from: fromKey, to: toKey },
+      count,
+      currentStreak,
+      bestStreak,
+      avg: { sleep: avgSleep, stress: avgStress, energy: avgEnergy },
+      series: checkins,
+    });
+  }),
+);
+
+playerRoutes.get(
   '/progress',
   asyncHandler(async (req, res) => {
     const playerId = String((req as any).playerId);
