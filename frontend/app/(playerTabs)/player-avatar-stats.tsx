@@ -143,7 +143,7 @@ export default function PlayerAvatarStatsScreen() {
     return s.skating + s.stamina + s.stickSkills + s.focus;
   }, [progress?.skills]);
 
-  // growth percent stays
+  // growth percent
   const growthPercent = useMemo(() => {
     const spent = progress?.avatarSpent ?? 0;
     const inside = spent % AVATAR_GROW_COST;
