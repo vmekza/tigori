@@ -12,6 +12,7 @@ import {
   setActiveSkill,
 } from '../services/progressService';
 import { Player } from '../models/Player';
+import { Team } from '../models/Team';
 
 export const playerRoutes = Router();
 playerRoutes.use(requirePlayerAuth);
@@ -113,11 +114,19 @@ playerRoutes.get(
     const player = await Player.findById(playerId).select(
       'firstName lastName avatarAnimal hasSelectedEgg hasHatched teamId avatarName avatarNumber',
     );
-    if (!player) return res.status(404).json({ error: 'Player not found' });
+
+    if (!player) {
+      return res.status(404).json({ error: 'Player not found' });
+    }
+
+    const team = await Team.findById(player.teamId).select('name ageGroup');
 
     return res.json({
       firstName: player.firstName,
       lastName: player.lastName,
+      teamName: team?.name ?? '',
+      ageGroup: team?.ageGroup ?? null,
+
       avatarAnimal: player.avatarAnimal,
       hasSelectedEgg: player.hasSelectedEgg,
       hasHatched: player.hasHatched,
@@ -283,7 +292,6 @@ playerRoutes.get(
       fromKey = null;
       toKey = null;
     } else {
-      // custom: from/to
       const re = /^\d{4}-\d{2}-\d{2}$/;
       if (!re.test(fromQ) || !re.test(toQ)) {
         return res.status(400).json({ error: 'from/to must be YYYY-MM-DD' });
@@ -295,12 +303,13 @@ playerRoutes.get(
       }
     }
 
-    const q: any = { playerId: new Types.ObjectId(playerId) };
+    // range data
+    const rangeQuery: any = { playerId: new Types.ObjectId(playerId) };
     if (fromKey && toKey) {
-      q.dateKey = { $gte: fromKey, $lte: toKey };
+      rangeQuery.dateKey = { $gte: fromKey, $lte: toKey };
     }
 
-    const checkins = await CheckIn.find(q)
+    const checkins = await CheckIn.find(rangeQuery)
       .select('dateKey sleepQuality stressLoad energy')
       .sort({ dateKey: 1 })
       .lean();
@@ -321,32 +330,54 @@ playerRoutes.get(
     const avgStress = count ? Math.round((sum.stress / count) * 10) / 10 : 0;
     const avgEnergy = count ? Math.round((sum.energy / count) * 10) / 10 : 0;
 
-    // streaks inside returned dataset
+    // full history
+    const allCheckins = await CheckIn.find({
+      playerId: new Types.ObjectId(playerId),
+    })
+      .select('dateKey')
+      .sort({ dateKey: 1 })
+      .lean();
+
     let bestStreak = 0;
     let cur = 0;
-    for (let i = 0; i < checkins.length; i++) {
+
+    for (let i = 0; i < allCheckins.length; i++) {
       if (i === 0) {
         cur = 1;
       } else {
-        const prev = parseDateKeyUTC((checkins[i - 1] as any).dateKey);
-        const now = parseDateKeyUTC((checkins[i] as any).dateKey);
+        const prev = parseDateKeyUTC((allCheckins[i - 1] as any).dateKey);
+        const now = parseDateKeyUTC((allCheckins[i] as any).dateKey);
         const diffDays = Math.round((+now - +prev) / (24 * 3600 * 1000));
         cur = diffDays === 1 ? cur + 1 : 1;
       }
+
       bestStreak = Math.max(bestStreak, cur);
     }
 
-    // current streak
     let currentStreak = 0;
-    for (let i = checkins.length - 1; i >= 0; i--) {
-      if (i === checkins.length - 1) {
+
+    if (allCheckins.length > 0) {
+      const lastDateKey = (allCheckins[allCheckins.length - 1] as any).dateKey;
+      const lastDate = parseDateKeyUTC(lastDateKey);
+      const today = parseDateKeyUTC(todayKey);
+
+      const diffFromToday = Math.round(
+        (+today - +lastDate) / (24 * 3600 * 1000),
+      );
+
+      // streak is active if the latest check-in was today or yesterday
+      if (diffFromToday === 0 || diffFromToday === 1) {
         currentStreak = 1;
-      } else {
-        const next = parseDateKeyUTC((checkins[i + 1] as any).dateKey);
-        const now = parseDateKeyUTC((checkins[i] as any).dateKey);
-        const diffDays = Math.round((+next - +now) / (24 * 3600 * 1000));
-        if (diffDays === 1) currentStreak += 1;
-        else break;
+
+        for (let i = allCheckins.length - 2; i >= 0; i--) {
+          const next = parseDateKeyUTC((allCheckins[i + 1] as any).dateKey);
+          const now = parseDateKeyUTC((allCheckins[i] as any).dateKey);
+
+          const diffDays = Math.round((+next - +now) / (24 * 3600 * 1000));
+
+          if (diffDays === 1) currentStreak += 1;
+          else break;
+        }
       }
     }
 

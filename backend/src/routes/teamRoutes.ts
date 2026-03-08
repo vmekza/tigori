@@ -68,30 +68,45 @@ function getRangeFromQuery(req: any) {
   throw new Error('range must be 7d | 30d | all');
 }
 
-function calcStreaks(checkinsAsc: { dateKey: string }[]) {
+// calculate players' streaks
+function calcStreaks(checkinsAsc: { dateKey: string }[], todayKey: string) {
   let bestStreak = 0;
   let cur = 0;
 
   for (let i = 0; i < checkinsAsc.length; i++) {
-    if (i === 0) cur = 1;
-    else {
+    if (i === 0) {
+      cur = 1;
+    } else {
       const prev = parseDateKeyUTC(checkinsAsc[i - 1].dateKey);
       const now = parseDateKeyUTC(checkinsAsc[i].dateKey);
       const diff = Math.round((+now - +prev) / (24 * 3600 * 1000));
       cur = diff === 1 ? cur + 1 : 1;
     }
+
     bestStreak = Math.max(bestStreak, cur);
   }
 
   let currentStreak = 0;
-  for (let i = checkinsAsc.length - 1; i >= 0; i--) {
-    if (i === checkinsAsc.length - 1) currentStreak = 1;
-    else {
-      const next = parseDateKeyUTC(checkinsAsc[i + 1].dateKey);
-      const now = parseDateKeyUTC(checkinsAsc[i].dateKey);
-      const diff = Math.round((+next - +now) / (24 * 3600 * 1000));
-      if (diff === 1) currentStreak += 1;
-      else break;
+
+  if (checkinsAsc.length > 0) {
+    const lastDateKey = checkinsAsc[checkinsAsc.length - 1].dateKey;
+    const lastDate = parseDateKeyUTC(lastDateKey);
+    const today = parseDateKeyUTC(todayKey);
+
+    const diffFromToday = Math.round((+today - +lastDate) / (24 * 3600 * 1000));
+
+    // streak is active only if latest check-in was today or yesterday
+    if (diffFromToday === 0 || diffFromToday === 1) {
+      currentStreak = 1;
+
+      for (let i = checkinsAsc.length - 2; i >= 0; i--) {
+        const next = parseDateKeyUTC(checkinsAsc[i + 1].dateKey);
+        const now = parseDateKeyUTC(checkinsAsc[i].dateKey);
+        const diff = Math.round((+next - +now) / (24 * 3600 * 1000));
+
+        if (diff === 1) currentStreak += 1;
+        else break;
+      }
     }
   }
 
@@ -268,8 +283,9 @@ teamRoutes.get(
 
     const teamId = String(req.params.teamId ?? '');
     const playerId = String(req.params.playerId ?? '');
-    if (!teamId || !playerId)
+    if (!teamId || !playerId) {
       return res.status(400).json({ error: 'teamId/playerId required' });
+    }
 
     const team = await Team.findOne({
       _id: new Types.ObjectId(teamId),
@@ -283,11 +299,13 @@ teamRoutes.get(
       teamId: new Types.ObjectId(teamId),
     }).select('_id firstName lastName avatarName avatarNumber');
 
-    if (!player)
+    if (!player) {
       return res.status(404).json({ error: 'Player not found in this team' });
+    }
 
     let fromKey: string | null = null;
     let toKey: string | null = null;
+
     try {
       const r = getRangeFromQuery(req);
       fromKey = r.fromKey;
@@ -296,11 +314,17 @@ teamRoutes.get(
       return res.status(400).json({ error: e?.message ?? 'Invalid range' });
     }
 
+    const todayKey = getTodayKeyUTC();
+
+    // range data -> for count / avg / flags / chart / list
     const q: any = {
       teamId: new Types.ObjectId(teamId),
       playerId: new Types.ObjectId(playerId),
     };
-    if (fromKey && toKey) q.dateKey = { $gte: fromKey, $lte: toKey };
+
+    if (fromKey && toKey) {
+      q.dateKey = { $gte: fromKey, $lte: toKey };
+    }
 
     const checkins = await CheckIn.find(q)
       .select('dateKey sleepQuality stressLoad energy')
@@ -323,7 +347,6 @@ teamRoutes.get(
     const avgStress = count ? Math.round((sum.stress / count) * 10) / 10 : 0;
     const avgEnergy = count ? Math.round((sum.energy / count) * 10) / 10 : 0;
 
-    const { bestStreak, currentStreak } = calcStreaks(checkins as any);
     const highStressCount = checkins.filter(
       (c: any) => Number(c.stressLoad) >= 4,
     ).length;
@@ -333,6 +356,20 @@ teamRoutes.get(
       lowEnergy: avgEnergy > 0 && avgEnergy <= 2.5,
       lowSleep: avgSleep > 0 && avgSleep <= 2.5,
     };
+
+    // full history for streaks
+    const allCheckins = await CheckIn.find({
+      teamId: new Types.ObjectId(teamId),
+      playerId: new Types.ObjectId(playerId),
+    })
+      .select('dateKey')
+      .sort({ dateKey: 1 })
+      .lean();
+
+    const { bestStreak, currentStreak } = calcStreaks(
+      allCheckins as any,
+      todayKey,
+    );
 
     return res.json({
       ok: true,

@@ -353,6 +353,64 @@ export default function PlayerStatsScreen() {
         </Pressable>
       </View>
 
+      {/* Summary */}
+      <View
+        className='mt-5 bg-white rounded-3xl'
+        style={{
+          padding: 16,
+          shadowColor: '#000',
+          shadowOpacity: 0.06,
+          shadowRadius: 10,
+          elevation: 3,
+        }}
+      >
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <View>
+            <AppText className='text-black/45 text-xs'>
+              Check-ins in this period
+            </AppText>
+            <AppText weight='bold' className='text-black/85 text-2xl'>
+              {stats?.count ?? 0}
+            </AppText>
+          </View>
+
+          <View style={{ alignItems: 'flex-end' }}>
+            <AppText className='text-black/45 text-xs'>Streak</AppText>
+            <AppText weight='bold' className='text-black/85 text-2xl'>
+              {stats?.currentStreak ?? 0}🔥
+            </AppText>
+          </View>
+        </View>
+
+        <View
+          style={{
+            marginTop: 12,
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <View>
+            <AppText className='text-black/45 text-xs'>Best streak 🏆</AppText>
+            <AppText weight='semibold' className='text-black/80'>
+              {stats?.bestStreak ?? 0} days
+            </AppText>
+          </View>
+
+          <View style={{ alignItems: 'flex-end' }}>
+            <AppText className='text-black/45 text-xs'>
+              Latest {lastDateKey ? `${formatDMY(lastDateKey)}` : ''}
+            </AppText>
+            <AppText className='text-black/70'>
+              😴 {sleepLT.last ?? '—'} {trendArrow(sleepLT.prev, sleepLT.last)}{' '}
+              | 😣 {stressLT.last ?? '—'}{' '}
+              {trendArrow(stressLT.prev, stressLT.last)} | 🔋{' '}
+              {energyLT.last ?? '—'} {trendArrow(energyLT.prev, energyLT.last)}
+            </AppText>
+          </View>
+        </View>
+      </View>
+
       {/* Range chips */}
       <View
         style={{
@@ -409,62 +467,6 @@ export default function PlayerStatsScreen() {
       </View>
 
       {!!error && <AppText className='text-[#FF3B30] mt-4'>{error}</AppText>}
-
-      {/* Summary */}
-      <View
-        className='mt-5 bg-white rounded-3xl'
-        style={{
-          padding: 16,
-          shadowColor: '#000',
-          shadowOpacity: 0.06,
-          shadowRadius: 10,
-          elevation: 3,
-        }}
-      >
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <View>
-            <AppText className='text-black/45 text-xs'>Check-ins</AppText>
-            <AppText weight='bold' className='text-black/85 text-2xl'>
-              {stats?.count ?? 0}
-            </AppText>
-          </View>
-
-          <View style={{ alignItems: 'flex-end' }}>
-            <AppText className='text-black/45 text-xs'>Streak</AppText>
-            <AppText weight='bold' className='text-black/85 text-2xl'>
-              {stats?.currentStreak ?? 0}🔥
-            </AppText>
-          </View>
-        </View>
-
-        <View
-          style={{
-            marginTop: 12,
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            gap: 10,
-          }}
-        >
-          <View>
-            <AppText className='text-black/45 text-xs'>Record</AppText>
-            <AppText weight='semibold' className='text-black/80'>
-              {stats?.bestStreak ?? 0} days
-            </AppText>
-          </View>
-
-          <View style={{ alignItems: 'flex-end' }}>
-            <AppText className='text-black/45 text-xs'>
-              Latest {lastDateKey ? `${formatDMY(lastDateKey)}` : ''}
-            </AppText>
-            <AppText className='text-black/70'>
-              😴 {sleepLT.last ?? '—'} {trendArrow(sleepLT.prev, sleepLT.last)}{' '}
-              • 😣 {stressLT.last ?? '—'}{' '}
-              {trendArrow(stressLT.prev, stressLT.last)} • 🔋{' '}
-              {energyLT.last ?? '—'} {trendArrow(energyLT.prev, energyLT.last)}
-            </AppText>
-          </View>
-        </View>
-      </View>
 
       {/* Metric chips */}
       <View
@@ -530,7 +532,7 @@ export default function PlayerStatsScreen() {
       {/* List */}
       <View className='mt-5' style={{ flex: 1 }}>
         <AppText weight='semibold' className='text-black/80 mb-2'>
-          Your check-ins
+          My check-ins
         </AppText>
 
         <ScrollView
@@ -578,7 +580,7 @@ export default function PlayerStatsScreen() {
                     {formatDMY(c.dateKey)}
                   </AppText>
                   <AppText className='text-black/55'>
-                    😴 {c.sleepQuality} • 😣 {c.stressLoad} • 🔋 {c.energy}
+                    😴 {c.sleepQuality} | 😣 {c.stressLoad} | 🔋 {c.energy}
                   </AppText>
                 </View>
               </Pressable>

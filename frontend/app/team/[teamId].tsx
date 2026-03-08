@@ -134,6 +134,9 @@ function MiniLineChart({
     .join(' ');
 
   const last = coords[coords.length - 1];
+  const labelX = last.x > width - 18 ? width - 12 : last.x;
+  const labelY = last.y - 10 < 14 ? 14 : last.y - 10;
+  const labelAnchor = last.x > width - 18 ? 'end' : 'middle';
 
   return (
     <View
@@ -178,12 +181,12 @@ function MiniLineChart({
         <G>
           <Circle cx={last.x} cy={last.y} r={7} fill='rgba(122,114,184,0.18)' />
           <SvgText
-            x={last.x}
-            y={last.y - 10}
+            x={labelX}
+            y={labelY}
             fontSize={12}
             fontWeight='700'
             fill='rgba(0,0,0,0.65)'
-            textAnchor='middle'
+            textAnchor={labelAnchor}
           >
             {last.v}
           </SvgText>
@@ -843,7 +846,7 @@ export default function TeamScreen() {
                   >
                     <View>
                       <AppText className='text-black/45 text-xs'>
-                        Check-ins
+                        Check-ins in this period
                       </AppText>
                       <AppText weight='bold' className='text-black/85 text-2xl'>
                         {detail.count}
@@ -861,8 +864,8 @@ export default function TeamScreen() {
                   </View>
 
                   <AppText className='text-black/60 mt-2'>
-                    Average: 😴 {fmtAvg(detail.avg.sleep)} • ⚡{' '}
-                    {fmtAvg(detail.avg.stress)} • 🔋 {fmtAvg(detail.avg.energy)}
+                    Average: 😴 {fmtAvg(detail.avg.sleep)} | ⚡{' '}
+                    {fmtAvg(detail.avg.stress)} | 🔋 {fmtAvg(detail.avg.energy)}
                   </AppText>
 
                   <View
@@ -1031,7 +1034,7 @@ export default function TeamScreen() {
                             {c.dateKey}
                           </AppText>
                           <AppText className='text-black/55'>
-                            😴 {c.sleepQuality} • ⚡ {c.stressLoad} • 🔋{' '}
+                            😴 {c.sleepQuality} | ⚡ {c.stressLoad} | 🔋{' '}
                             {c.energy}
                           </AppText>
                         </View>

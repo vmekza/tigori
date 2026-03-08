@@ -250,7 +250,7 @@ export default function PlayerCheckinScreen() {
           </Pressable>
 
           <View className='flex-1 items-center'>
-            <AppText weight='semibold' className='text-lg font-extrabold'>
+            <AppText weight='bold' className='text-3xl text-black/80'>
               Today&apos;s check-in
             </AppText>
           </View>
