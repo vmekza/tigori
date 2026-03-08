@@ -4,7 +4,6 @@ import {
   Pressable,
   ActivityIndicator,
   Modal,
-  TextInput,
   ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -12,7 +11,6 @@ import * as SecureStore from 'expo-secure-store';
 import { useFocusEffect } from '@react-navigation/native';
 import { AppText } from '@/components/ui/AppText';
 import Svg, { Path, Circle, G, Text as SvgText } from 'react-native-svg';
-import { Ionicons } from '@expo/vector-icons';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -45,6 +43,37 @@ function prettyRangeLabel(range: RangeKey) {
   if (range === '30d') return 'Last 30 days';
   if (range === 'all') return 'Season';
   return 'Custom';
+}
+
+function trendArrow(prev: number | null, last: number | null) {
+  if (prev == null || last == null) return '—';
+  if (last > prev) return '↑';
+  if (last < prev) return '↓';
+  return '→';
+}
+
+function getLastTwo(series: CheckinRow[], metric: MetricKey) {
+  const sorted = series
+    .slice()
+    .sort((a, b) => (a.dateKey > b.dateKey ? 1 : -1));
+
+  const vals = sorted
+    .map((d) => Number((d as any)[metric]))
+    .filter((v) => Number.isFinite(v));
+
+  if (vals.length === 0)
+    return { prev: null as number | null, last: null as number | null };
+  if (vals.length === 1)
+    return { prev: null as number | null, last: vals[0] as number };
+
+  return { prev: vals[vals.length - 2], last: vals[vals.length - 1] };
+}
+
+function formatDMY(dateKey: string | null | undefined) {
+  if (!dateKey) return '—';
+  const [y, m, d] = dateKey.split('-');
+  if (!y || !m || !d) return dateKey;
+  return `${d}.${m}.${y}`;
 }
 
 function MiniLineChart({
@@ -85,7 +114,6 @@ function MiniLineChart({
     );
   }
 
-  // ratings 1..5
   const minY = 1;
   const maxY = 5;
 
@@ -95,7 +123,7 @@ function MiniLineChart({
 
   const toY = (v: number) => {
     const clamped = Math.max(minY, Math.min(maxY, v));
-    const t = (clamped - minY) / (maxY - minY); // 0..1
+    const t = (clamped - minY) / (maxY - minY);
     return padding + (1 - t) * innerH;
   };
 
@@ -122,7 +150,6 @@ function MiniLineChart({
       }}
     >
       <Svg width={width} height={height}>
-        {/* y labels */}
         <G>
           {[1, 3, 5].map((v) => {
             const y = toY(v);
@@ -140,7 +167,6 @@ function MiniLineChart({
           })}
         </G>
 
-        {/* line */}
         <Path
           d={d}
           stroke='#7A72B8'
@@ -149,12 +175,10 @@ function MiniLineChart({
           strokeLinecap='round'
         />
 
-        {/* dots */}
         {coords.map((p, idx) => (
           <Circle key={idx} cx={p.x} cy={p.y} r={4} fill='#7A72B8' />
         ))}
 
-        {/* last value label */}
         <G>
           <Circle cx={last.x} cy={last.y} r={7} fill='rgba(122,114,184,0.18)' />
           <SvgText
@@ -178,7 +202,6 @@ export default function PlayerStatsScreen() {
 
   const [loading, setLoading] = useState(true);
   const [range, setRange] = useState<RangeKey>('7d');
-
   const [metric, setMetric] = useState<MetricKey>('energy');
 
   const [stats, setStats] = useState<StatsResponse | null>(null);
@@ -194,7 +217,7 @@ export default function PlayerStatsScreen() {
 
   const metricButtons: { key: MetricKey; label: string; emoji: string }[] = [
     { key: 'sleepQuality', label: 'Sleep', emoji: '😴' },
-    { key: 'stressLoad', label: 'Stress', emoji: '🕷️' },
+    { key: 'stressLoad', label: 'Stress', emoji: '😣' },
     { key: 'energy', label: 'Energy', emoji: '🔋' },
   ];
 
@@ -250,7 +273,6 @@ export default function PlayerStatsScreen() {
     [router],
   );
 
-  // load on focus / range change
   useFocusEffect(
     useCallback(() => {
       if (range === 'custom') {
@@ -266,9 +288,7 @@ export default function PlayerStatsScreen() {
   );
 
   useEffect(() => {
-    // initial
     fetchStats('7d');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const series = useMemo(() => stats?.series ?? [], [stats]);
@@ -278,6 +298,18 @@ export default function PlayerStatsScreen() {
     const m = metricButtons.find((x) => x.key === metric);
     return m ? `${m.label} ${m.emoji}` : 'Trend';
   }, [metric, metricButtons]);
+
+  // trend arrows for each metric
+  const sleepLT = useMemo(() => getLastTwo(series, 'sleepQuality'), [series]);
+  const stressLT = useMemo(() => getLastTwo(series, 'stressLoad'), [series]);
+  const energyLT = useMemo(() => getLastTwo(series, 'energy'), [series]);
+
+  const lastDateKey = useMemo(() => {
+    const sorted = series
+      .slice()
+      .sort((a, b) => (a.dateKey > b.dateKey ? 1 : -1));
+    return sorted.length ? sorted[sorted.length - 1].dateKey : null;
+  }, [series]);
 
   if (loading) {
     return (
@@ -303,7 +335,7 @@ export default function PlayerStatsScreen() {
       <View className='flex-row items-center justify-between'>
         <View>
           <AppText weight='bold' className='text-3xl text-black/80'>
-            Stats
+            My stats
           </AppText>
           <AppText className='text-black/50 mt-1'>{title}</AppText>
         </View>
@@ -321,7 +353,7 @@ export default function PlayerStatsScreen() {
         </Pressable>
       </View>
 
-      {/* Range chips: only 7D / 30D / Season + More */}
+      {/* Range chips */}
       <View
         style={{
           marginTop: 14,
@@ -341,7 +373,7 @@ export default function PlayerStatsScreen() {
           }}
         >
           <AppText className={range === '7d' ? 'text-white' : 'text-black/70'}>
-            7D
+            7 days
           </AppText>
         </Pressable>
 
@@ -356,7 +388,7 @@ export default function PlayerStatsScreen() {
           }}
         >
           <AppText className={range === '30d' ? 'text-white' : 'text-black/70'}>
-            30D
+            30 days
           </AppText>
         </Pressable>
 
@@ -373,26 +405,6 @@ export default function PlayerStatsScreen() {
           <AppText className={range === 'all' ? 'text-white' : 'text-black/70'}>
             Season
           </AppText>
-        </Pressable>
-
-        <Pressable
-          onPress={() => setCustomOpen(true)}
-          style={{
-            marginLeft: 'auto',
-            width: 44,
-            height: 44,
-            borderRadius: 999,
-            borderWidth: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            ...normalChipStyle,
-          }}
-        >
-          <Ionicons
-            name='ellipsis-horizontal'
-            size={18}
-            color='rgba(0,0,0,0.65)'
-          />
         </Pressable>
       </View>
 
@@ -430,20 +442,25 @@ export default function PlayerStatsScreen() {
             marginTop: 12,
             flexDirection: 'row',
             justifyContent: 'space-between',
+            gap: 10,
           }}
         >
           <View>
-            <AppText className='text-black/45 text-xs'>Best streak</AppText>
+            <AppText className='text-black/45 text-xs'>Record</AppText>
             <AppText weight='semibold' className='text-black/80'>
               {stats?.bestStreak ?? 0} days
             </AppText>
           </View>
 
           <View style={{ alignItems: 'flex-end' }}>
-            <AppText className='text-black/45 text-xs'>Averages</AppText>
+            <AppText className='text-black/45 text-xs'>
+              Latest {lastDateKey ? `${formatDMY(lastDateKey)}` : ''}
+            </AppText>
             <AppText className='text-black/70'>
-              Sleep {stats?.avg.sleep ?? 0} • Stress {stats?.avg.stress ?? 0} •
-              Energy {stats?.avg.energy ?? 0}
+              😴 {sleepLT.last ?? '—'} {trendArrow(sleepLT.prev, sleepLT.last)}{' '}
+              • 😣 {stressLT.last ?? '—'}{' '}
+              {trendArrow(stressLT.prev, stressLT.last)} • 🔋{' '}
+              {energyLT.last ?? '—'} {trendArrow(energyLT.prev, energyLT.last)}
             </AppText>
           </View>
         </View>
@@ -558,10 +575,10 @@ export default function PlayerStatsScreen() {
                   }}
                 >
                   <AppText weight='semibold' className='text-black/80'>
-                    {c.dateKey}
+                    {formatDMY(c.dateKey)}
                   </AppText>
                   <AppText className='text-black/55'>
-                    😴 {c.sleepQuality} • 🕷️ {c.stressLoad} • 🔋 {c.energy}
+                    😴 {c.sleepQuality} • 😣 {c.stressLoad} • 🔋 {c.energy}
                   </AppText>
                 </View>
               </Pressable>
@@ -569,107 +586,6 @@ export default function PlayerStatsScreen() {
           )}
         </ScrollView>
       </View>
-
-      {/* More / Custom modal */}
-      <Modal visible={customOpen} transparent animationType='fade'>
-        <View className='flex-1 bg-black/50 items-center justify-center px-8'>
-          <View
-            style={{
-              backgroundColor: '#F6FAFF',
-              borderRadius: 18,
-              padding: 18,
-              width: '100%',
-              maxWidth: 380,
-            }}
-          >
-            <AppText
-              weight='semibold'
-              className='text-black/90 text-lg text-center'
-            >
-              More options
-            </AppText>
-
-            <AppText className='text-black/60 text-center mt-2'>
-              Custom period (YYYY-MM-DD)
-            </AppText>
-
-            <View style={{ marginTop: 14 }}>
-              <AppText className='text-black/70 mb-2'>From</AppText>
-              <TextInput
-                value={fromKey}
-                onChangeText={setFromKey}
-                placeholder='2026-02-01'
-                autoCapitalize='none'
-                style={{
-                  backgroundColor: 'white',
-                  borderRadius: 14,
-                  paddingHorizontal: 14,
-                  paddingVertical: 12,
-                  borderWidth: 1,
-                  borderColor: 'rgba(0,0,0,0.08)',
-                }}
-              />
-
-              <AppText className='text-black/70 mb-2' style={{ marginTop: 10 }}>
-                To
-              </AppText>
-              <TextInput
-                value={toKey}
-                onChangeText={setToKey}
-                placeholder='2026-02-27'
-                autoCapitalize='none'
-                style={{
-                  backgroundColor: 'white',
-                  borderRadius: 14,
-                  paddingHorizontal: 14,
-                  paddingVertical: 12,
-                  borderWidth: 1,
-                  borderColor: 'rgba(0,0,0,0.08)',
-                }}
-              />
-            </View>
-
-            <Pressable
-              onPress={() => {
-                if (!isDateKey(fromKey) || !isDateKey(toKey)) return;
-                setCustomOpen(false);
-                setRange('custom');
-                fetchStats('custom', { from: fromKey, to: toKey });
-              }}
-              style={{
-                marginTop: 14,
-                backgroundColor:
-                  isDateKey(fromKey) && isDateKey(toKey)
-                    ? '#7A72B8'
-                    : '#CAC8DD',
-                borderRadius: 999,
-                paddingVertical: 12,
-                alignItems: 'center',
-              }}
-              disabled={!(isDateKey(fromKey) && isDateKey(toKey))}
-            >
-              <AppText weight='medium' className='text-white'>
-                Apply
-              </AppText>
-            </Pressable>
-
-            <Pressable
-              onPress={() => setCustomOpen(false)}
-              style={{
-                marginTop: 10,
-                borderRadius: 999,
-                paddingVertical: 12,
-                alignItems: 'center',
-                backgroundColor: '#FFFFFF',
-                borderWidth: 1,
-                borderColor: 'rgba(0,0,0,0.08)',
-              }}
-            >
-              <AppText className='text-black/70'>Close</AppText>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
 
       {/* Day details modal */}
       <Modal visible={!!dayModal} transparent animationType='fade'>
@@ -685,14 +601,14 @@ export default function PlayerStatsScreen() {
             }}
           >
             <AppText weight='semibold' className='text-black/90 text-lg'>
-              {dayModal?.dateKey}
+              {formatDMY(dayModal?.dateKey)}
             </AppText>
 
             <AppText className='text-black/70 mt-4'>
               Sleep 😴: {dayModal?.sleepQuality ?? 0}
             </AppText>
             <AppText className='text-black/70 mt-2'>
-              Stress 🕷️: {dayModal?.stressLoad ?? 0}
+              Stress 😣: {dayModal?.stressLoad ?? 0}
             </AppText>
             <AppText className='text-black/70 mt-2'>
               Energy 🔋: {dayModal?.energy ?? 0}

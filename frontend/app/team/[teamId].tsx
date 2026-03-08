@@ -56,6 +56,17 @@ function formatSport(s: string) {
   return s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+function fmtAvg(n: number) {
+  return Math.round(n);
+}
+
+function formatDMY(dateKey: string | null | undefined) {
+  if (!dateKey) return '—';
+  const [y, m, d] = dateKey.split('-');
+  if (!y || !m || !d) return dateKey;
+  return `${d}.${m}.${y}`;
+}
+
 // chart
 function MiniLineChart({
   data,
@@ -220,9 +231,17 @@ export default function TeamScreen() {
 
   const metricButtons: { key: MetricKey; label: string; emoji: string }[] = [
     { key: 'sleepQuality', label: 'Sleep', emoji: '😴' },
-    { key: 'stressLoad', label: 'Stress', emoji: '🕷️' },
+    { key: 'stressLoad', label: 'Stress', emoji: '⚡' },
     { key: 'energy', label: 'Energy', emoji: '🔋' },
   ];
+  const selectedChipStyle = {
+    backgroundColor: '#7A72B8',
+    borderColor: '#7A72B8',
+  };
+  const normalChipStyle = {
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(0,0,0,0.10)',
+  };
 
   async function copyCode() {
     if (!joinCode) return;
@@ -231,48 +250,54 @@ export default function TeamScreen() {
     setTimeout(() => setCopied(false), 1500);
   }
 
-  const loadOverview = useCallback(async () => {
-    setError(null);
-    setLoading(true);
+  const loadOverview = useCallback(
+    async (r?: RangeKey) => {
+      const nextRange = r ?? range;
+      setError(null);
+      setLoading(true);
 
-    try {
-      if (!API_URL) {
-        setError('API URL missing (check .env)');
+      try {
+        if (!API_URL) {
+          setError('API URL missing (check .env)');
+          setPlayers([]);
+          return;
+        }
+
+        const token = await SecureStore.getItemAsync('token');
+        if (!token) {
+          router.replace('/sport-pick');
+          return;
+        }
+
+        const res = await fetch(
+          `${API_URL}/teams/${encodeURIComponent(
+            teamId,
+          )}/checkins/overview?range=${encodeURIComponent(nextRange)}`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+
+        const data = (await res
+          .json()
+          .catch(() => ({}))) as OverviewResponse & {
+          error?: string;
+        };
+
+        if (!res.ok) {
+          setPlayers([]);
+          setError(data?.error ?? `Error (HTTP ${res.status})`);
+          return;
+        }
+
+        setPlayers(data.players ?? []);
+      } catch (e: any) {
         setPlayers([]);
-        return;
+        setError(`Network error: ${e?.message ?? 'Unknown error'}`);
+      } finally {
+        setLoading(false);
       }
-
-      const token = await SecureStore.getItemAsync('token');
-      if (!token) {
-        router.replace('/sport-pick');
-        return;
-      }
-
-      const res = await fetch(
-        `${API_URL}/teams/${encodeURIComponent(
-          teamId,
-        )}/checkins/overview?range=${encodeURIComponent(range)}`,
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-
-      const data = (await res.json().catch(() => ({}))) as OverviewResponse & {
-        error?: string;
-      };
-
-      if (!res.ok) {
-        setPlayers([]);
-        setError(data?.error ?? `Error (HTTP ${res.status})`);
-        return;
-      }
-
-      setPlayers(data.players ?? []);
-    } catch (e: any) {
-      setPlayers([]);
-      setError(`Network error: ${e?.message ?? 'Unknown error'}`);
-    } finally {
-      setLoading(false);
-    }
-  }, [router, teamId, range]);
+    },
+    [router, teamId, range],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -332,7 +357,6 @@ export default function TeamScreen() {
         const data = (await res
           .json()
           .catch(() => ({}))) as PlayerDetailResponse;
-
         if (!res.ok) {
           setDetail(null);
           return;
@@ -349,8 +373,8 @@ export default function TeamScreen() {
   const changeRange = useCallback(
     async (r: RangeKey) => {
       setRange(r);
+      await loadOverview(r);
 
-      // refresh modal details if open
       if (detailOpen && selectedPlayerId) {
         setDetailLoading(true);
         try {
@@ -375,7 +399,7 @@ export default function TeamScreen() {
         }
       }
     },
-    [detailOpen, selectedPlayerId, teamId],
+    [detailOpen, selectedPlayerId, teamId, loadOverview],
   );
 
   if (loading) {
@@ -400,25 +424,48 @@ export default function TeamScreen() {
       </View>
 
       {/* Info */}
-      <View className='mt-6 bg-white rounded-2xl p-5'>
-        <AppText className='text-black/60'>Sport</AppText>
-        <AppText weight='semibold' className='text-lg mt-1'>
-          {sport}
+      <View className='mt-4 bg-white rounded-2xl' style={{ padding: 16 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <AppText className='text-black/60'>Sport</AppText>
+            <AppText weight='semibold' className='text-lg mt-1'>
+              {sport}
+            </AppText>
+          </View>
+
+          {!!ageGroup && (
+            <View style={{ alignItems: 'flex-end' }}>
+              <AppText className='text-black/60'>Age group</AppText>
+              <AppText weight='semibold' className='text-lg mt-1'>
+                {ageGroup}
+              </AppText>
+            </View>
+          )}
+        </View>
+
+        <AppText className='text-black/60' style={{ marginTop: 12 }}>
+          Join code
         </AppText>
 
-        {!!ageGroup && (
-          <>
-            <AppText className='text-black/60 mt-4'>Age group</AppText>
-            <AppText weight='semibold' className='text-lg mt-1'>
-              {ageGroup}
-            </AppText>
-          </>
-        )}
-
-        <AppText className='text-black/60 mt-5'>Join code</AppText>
-
-        <View className='mt-2 rounded-2xl px-4 py-4 bg-[#F0F8FF] flex-row items-center justify-between'>
-          <AppText weight='bold' className='text-2xl tracking-widest'>
+        <View
+          style={{
+            marginTop: 8,
+            borderRadius: 18,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+            backgroundColor: '#F0F8FF',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <AppText weight='bold' className='text-xl tracking-widest'>
             {joinCode || '—'}
           </AppText>
 
@@ -434,13 +481,16 @@ export default function TeamScreen() {
           </Pressable>
         </View>
 
-        <AppText className='text-black/50 mt-3 text-center'>
+        <AppText
+          className='text-black/45 mt-2 text-center'
+          style={{ fontSize: 12 }}
+        >
           Share this code with players so they can join the team.
         </AppText>
       </View>
 
       {/* Check-ins */}
-      <View className='mt-6 bg-white rounded-2xl p-5' style={{ flex: 1 }}>
+      <View className='mt-4 bg-white rounded-2xl p-5' style={{ flex: 1 }}>
         <View className='flex-row items-center justify-between'>
           <AppText weight='semibold' className='text-lg'>
             Players wellbeing
@@ -451,54 +501,88 @@ export default function TeamScreen() {
 
         {!!error && <AppText className='text-red-600 mt-3'>{error}</AppText>}
 
-        {/* Range chips */}
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-          {(['7d', '30d', 'all'] as RangeKey[]).map((r) => {
-            const selected = range === r;
-            const label = r === '7d' ? '7D' : r === '30d' ? '30D' : 'Season';
-            return (
-              <Pressable
-                key={r}
-                onPress={() => changeRange(r)}
-                style={{
-                  paddingVertical: 10,
-                  paddingHorizontal: 14,
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  backgroundColor: selected ? '#7A72B8' : '#FFFFFF',
-                  borderColor: selected ? '#7A72B8' : 'rgba(0,0,0,0.10)',
-                }}
-              >
-                <AppText className={selected ? 'text-white' : 'text-black/70'}>
-                  {label}
-                </AppText>
-              </Pressable>
-            );
-          })}
+        {/* Range */}
+        <View style={{ marginTop: 12 }}>
+          {/* Row day range */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {(['7d', '30d', 'all'] as RangeKey[]).map((r) => {
+              const selected = range === r;
+              const label =
+                r === '7d' ? '7 days' : r === '30d' ? '30 days' : 'Season';
 
-          <Pressable
-            onPress={() => setOnlyAttention((v) => !v)}
+              return (
+                <Pressable
+                  key={r}
+                  onPress={() => changeRange(r)}
+                  style={{
+                    paddingVertical: 10,
+                    paddingHorizontal: 14,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    ...(selected ? selectedChipStyle : normalChipStyle),
+                  }}
+                >
+                  <AppText
+                    className={selected ? 'text-white' : 'text-black/70'}
+                  >
+                    {label}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Row filter */}
+          <View
             style={{
-              marginLeft: 'auto',
-              paddingVertical: 10,
-              paddingHorizontal: 14,
-              borderRadius: 999,
-              borderWidth: 1,
-              backgroundColor: onlyAttention ? '#111827' : '#FFFFFF',
-              borderColor: onlyAttention ? '#111827' : 'rgba(0,0,0,0.10)',
+              marginTop: 10,
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: 8,
             }}
           >
-            <AppText className={onlyAttention ? 'text-white' : 'text-black/70'}>
-              {onlyAttention ? 'Attention' : 'All'}
-            </AppText>
-          </Pressable>
+            <Pressable
+              onPress={() => setOnlyAttention(false)}
+              style={{
+                paddingVertical: 10,
+                paddingHorizontal: 14,
+                borderRadius: 999,
+                borderWidth: 1,
+                ...(!onlyAttention ? selectedChipStyle : normalChipStyle),
+              }}
+            >
+              <AppText
+                className={!onlyAttention ? 'text-white' : 'text-black/70'}
+              >
+                All
+              </AppText>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setOnlyAttention(true)}
+              style={{
+                paddingVertical: 10,
+                paddingHorizontal: 14,
+                borderRadius: 999,
+                borderWidth: 1,
+                ...(onlyAttention ? selectedChipStyle : normalChipStyle),
+              }}
+            >
+              <AppText
+                className={onlyAttention ? 'text-white' : 'text-black/70'}
+              >
+                Attention
+              </AppText>
+            </Pressable>
+          </View>
         </View>
 
         {/* Search */}
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder='Search player...'
+          placeholder='Type player’s name…'
+          placeholderTextColor='#989a9c'
           style={{
             marginTop: 12,
             backgroundColor: '#F3F6FF',
@@ -507,6 +591,7 @@ export default function TeamScreen() {
             paddingVertical: 12,
             borderWidth: 1,
             borderColor: 'rgba(0,0,0,0.06)',
+            color: '#111827',
           }}
         />
 
@@ -554,7 +639,7 @@ export default function TeamScreen() {
                         : '#FFFFFF',
                   }}
                 >
-                  {/* Top row: name and status */}
+                  {/* Top row */}
                   <View
                     style={{
                       flexDirection: 'row',
@@ -603,7 +688,7 @@ export default function TeamScreen() {
                     </View>
                   </View>
 
-                  {/* meta row */}
+                  {/* Meta row */}
                   <View
                     style={{
                       marginTop: 10,
@@ -613,7 +698,7 @@ export default function TeamScreen() {
                     }}
                   >
                     <AppText className='text-black/60'>
-                      Last: {item.lastDateKey ?? '—'}
+                      Last: {formatDMY(item.lastDateKey)}
                     </AppText>
                     <AppText className='text-black/60'>
                       Count: {item.count}
@@ -776,8 +861,8 @@ export default function TeamScreen() {
                   </View>
 
                   <AppText className='text-black/60 mt-2'>
-                    Avg: 😴 {detail.avg.sleep} • 🕷️ {detail.avg.stress} • 🔋{' '}
-                    {detail.avg.energy}
+                    Average: 😴 {fmtAvg(detail.avg.sleep)} • ⚡{' '}
+                    {fmtAvg(detail.avg.stress)} • 🔋 {fmtAvg(detail.avg.energy)}
                   </AppText>
 
                   <View
@@ -946,7 +1031,7 @@ export default function TeamScreen() {
                             {c.dateKey}
                           </AppText>
                           <AppText className='text-black/55'>
-                            😴 {c.sleepQuality} • 🕷️ {c.stressLoad} • 🔋{' '}
+                            😴 {c.sleepQuality} • ⚡ {c.stressLoad} • 🔋{' '}
                             {c.energy}
                           </AppText>
                         </View>

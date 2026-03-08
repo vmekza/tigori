@@ -16,7 +16,7 @@ export default function PlayerProfileScreen() {
       await SecureStore.deleteItemAsync('token');
       await SecureStore.deleteItemAsync('role');
 
-      router.replace('/sport-pick');
+      router.replace('/player-login');
     } finally {
       setLoading(false);
     }

@@ -202,7 +202,7 @@ export default function PlayerHomeScreen() {
     return eggWhole;
   }, [eggSpent]);
 
-  // % ring: egg hatch OR adult growth
+  // % ring
   const ringPercent = useMemo(() => {
     if (!isHatched) {
       const pct = Math.floor((eggSpent / EGG_COST_TO_HATCH) * 100);

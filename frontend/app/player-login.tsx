@@ -157,11 +157,8 @@ export default function PlayerLoginScreen() {
       await SecureStore.setItemAsync('token', data.token);
       await SecureStore.setItemAsync('role', 'player');
 
-      // IMPORTANT: after first login, you still need playerId for next time.
-      // Your /login already returns playerId — so store it:
       await SecureStore.setItemAsync('playerId', data.playerId);
 
-      // optional cache for greeting
       await SecureStore.setItemAsync('playerJoinCode', joinCode.trim());
       await SecureStore.setItemAsync('playerFirstName', firstName.trim());
       await SecureStore.setItemAsync('playerLastName', lastName.trim());
@@ -179,15 +176,13 @@ export default function PlayerLoginScreen() {
     await SecureStore.deleteItemAsync('token');
     await SecureStore.deleteItemAsync('role');
 
-    // remove playerId so we show fields again
+    // remove playerId
     await SecureStore.deleteItemAsync('playerId');
 
-    // optional: clear cached profile
     await SecureStore.deleteItemAsync('playerJoinCode');
     await SecureStore.deleteItemAsync('playerFirstName');
     await SecureStore.deleteItemAsync('playerLastName');
 
-    // keep egg state? usually not needed here, but safe to clear:
     await SecureStore.deleteItemAsync('playerEggPicked');
     await SecureStore.deleteItemAsync('playerEggKey');
     await SecureStore.deleteItemAsync('playerEggLocked');
@@ -221,7 +216,7 @@ export default function PlayerLoginScreen() {
       >
         <View className='flex-row items-center justify-center'>
           <Pressable
-            onPress={() => router.back()}
+            onPress={() => router.replace('/sport-pick')}
             className='w-10 h-10 items-center justify-center'
             style={{ position: 'absolute', left: 0 }}
           >

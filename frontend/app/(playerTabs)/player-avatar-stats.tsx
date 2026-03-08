@@ -161,7 +161,7 @@ export default function PlayerAvatarStatsScreen() {
   return (
     <View className='flex-1 bg-[#F0F8FF] px-6 pt-16'>
       <AppText weight='bold' className='text-3xl text-black/80'>
-        Avatar Stats
+        Avatar stats
       </AppText>
 
       <View className='mt-3'>

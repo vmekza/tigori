@@ -46,7 +46,7 @@ export default function PlayerTabsLayout() {
         }}
       />
 
-      {/* ✅ My Stats (player check-ins) stays in tabs */}
+      {/* My Stats */}
       <Tabs.Screen
         name='player-stats'
         options={{
@@ -60,7 +60,7 @@ export default function PlayerTabsLayout() {
         }}
       />
 
-      {/* ✅ Avatar stats exists as a screen, but NOT shown in tabs */}
+      {/* Avatar stats */}
       <Tabs.Screen name='player-avatar-stats' options={{ href: null }} />
 
       <Tabs.Screen

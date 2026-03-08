@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, useRef, useEffect } from 'react';
 import {
   View,
   Pressable,
@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
+import { useFocusEffect } from '@react-navigation/native';
 import { AppText } from '@/components/ui/AppText';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
@@ -70,18 +71,23 @@ export default function PlayerCheckinScreen() {
   const [energy, setEnergy] = useState<Rating | null>(null);
 
   const [saving, setSaving] = useState(false);
-  const [checking, setChecking] = useState(true); // ✅ NEW: initial check
+  const [checking, setChecking] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // if check-in already submitted today
   const [doneToday, setDoneToday] = useState(false);
   const [doneModalOpen, setDoneModalOpen] = useState(false);
 
-  // when screen opens ask backend if done today
+  const doneRef = useRef(false);
   useEffect(() => {
-    let alive = true;
+    doneRef.current = doneToday;
+  }, [doneToday]);
 
-    async function boot() {
+  const checkTodayStatus = useCallback(() => {
+    let alive = true;
+    const controller = new AbortController();
+
+    (async () => {
       try {
         setChecking(true);
 
@@ -98,30 +104,40 @@ export default function PlayerCheckinScreen() {
 
         const res = await fetch(`${API_URL}/player/checkins/today`, {
           headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal as any,
         });
 
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
 
         if (!alive) return;
 
-        if (res.ok && data?.done) {
-          setDoneToday(true);
+        const isDone = !!(res.ok && data?.done);
+
+        if (!isDone && doneRef.current) {
+          setSleepQuality(null);
+          setStressLoad(null);
+          setEnergy(null);
+        }
+
+        setDoneToday(isDone);
+
+        if (isDone && !doneRef.current) {
           setDoneModalOpen(true);
-        } else {
-          setDoneToday(false);
         }
       } catch {
         if (alive) setDoneToday(false);
       } finally {
         if (alive) setChecking(false);
       }
-    }
+    })();
 
-    boot();
     return () => {
       alive = false;
+      controller.abort();
     };
   }, [router]);
+
+  useFocusEffect(checkTodayStatus);
 
   const canSave = useMemo(() => {
     return (
@@ -173,7 +189,7 @@ export default function PlayerCheckinScreen() {
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
         if (res.status === 409) {
@@ -184,6 +200,12 @@ export default function PlayerCheckinScreen() {
         setError(data?.error ?? 'Failed to save check-in');
         return;
       }
+
+      setDoneToday(true);
+
+      setSleepQuality(null);
+      setStressLoad(null);
+      setEnergy(null);
 
       Alert.alert('Saved!', 'You earned +10 points 🎉', [
         {
@@ -267,13 +289,6 @@ export default function PlayerCheckinScreen() {
             </Pressable>
           </View>
 
-          {/* small hint if already done */}
-          {doneToday && (
-            <AppText className='text-center text-black/50 mt-4'>
-              You already submitted today&apos;s check-in ✅
-            </AppText>
-          )}
-
           {/* Sleep */}
           <View className='mt-4 items-center'>
             <AppText weight='semibold' className='text-black/80'>
@@ -308,7 +323,7 @@ export default function PlayerCheckinScreen() {
           {/* Stress */}
           <View className='items-center'>
             <AppText weight='semibold' className='text-black/80'>
-              Stress 🕷️
+              Stress 😣
             </AppText>
             <AppText className='text-black/50 mt-1 text-center'>
               How stressed do you feel right now (school, home)?
