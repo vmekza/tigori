@@ -6,12 +6,12 @@ import {
   View,
   Image,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText } from '@/components/ui/AppText';
 import * as SecureStore from 'expo-secure-store';
-
-import { Alert } from 'react-native';
+import LottieView from 'lottie-react-native';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -26,7 +26,9 @@ const EGGS: { key: EggKey; label: string; enabled: boolean }[] = [
   { key: 'bison', label: 'Bison', enabled: false },
 ];
 
-const eggPlaceholder = require('../assets/images/egg-placeholder.png');
+const bearEggAnimation = require('../assets/lottie/egg-sway.json');
+const disabledEggPlaceholder = require('../assets/images/plain-egg.png');
+const puckIcon = require('../assets/images/puck.png');
 
 export default function PlayerEggPickScreen() {
   const router = useRouter();
@@ -40,7 +42,6 @@ export default function PlayerEggPickScreen() {
 
   const canConfirm = useMemo(() => selected === 'bear', [selected]);
 
-  //if egg was already selected before
   useEffect(() => {
     let alive = true;
 
@@ -49,7 +50,6 @@ export default function PlayerEggPickScreen() {
         const locked = await SecureStore.getItemAsync('playerEggLocked');
         const picked = await SecureStore.getItemAsync('playerEggPicked');
 
-        // if egg was selected before then straight to the tabs
         if ((locked === 'yes' || picked === 'yes') && alive) {
           router.replace('/(playerTabs)');
           return;
@@ -65,14 +65,6 @@ export default function PlayerEggPickScreen() {
       alive = false;
     };
   }, [router]);
-
-  if (checkingLock) {
-    return (
-      <View className='flex-1 bg-[#F0F8FF] items-center justify-center'>
-        <ActivityIndicator />
-      </View>
-    );
-  }
 
   function pickEgg(item: { key: EggKey; enabled: boolean }) {
     setError(null);
@@ -126,7 +118,6 @@ export default function PlayerEggPickScreen() {
 
       await SecureStore.setItemAsync('playerEggPicked', 'yes');
       await SecureStore.setItemAsync('playerEggKey', selected);
-
       await SecureStore.setItemAsync('playerEggLocked', 'yes');
 
       setModalOpen(true);
@@ -142,7 +133,6 @@ export default function PlayerEggPickScreen() {
     router.replace('/(playerTabs)');
   }
 
-  // for dev purposes only
   async function devReset() {
     await SecureStore.deleteItemAsync('token');
     await SecureStore.deleteItemAsync('role');
@@ -160,9 +150,101 @@ export default function PlayerEggPickScreen() {
     router.replace('/sport-pick');
   }
 
+  function renderEgg(item: { key: EggKey; label: string; enabled: boolean }) {
+    const isSelected = selected === item.key;
+    const disabled = !item.enabled;
+
+    return (
+      <Pressable
+        key={item.key}
+        onPress={() => pickEgg(item)}
+        style={{
+          width: 95,
+          alignItems: 'center',
+          opacity: disabled ? 0.45 : 1,
+        }}
+      >
+        {/* egg area */}
+        <View
+          style={{
+            width: 80,
+            height: 92,
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+          }}
+        >
+          {item.enabled ? (
+            <LottieView
+              source={bearEggAnimation}
+              autoPlay
+              loop
+              style={{ width: 80, height: 105, marginBottom: -14 }}
+            />
+          ) : (
+            <Image
+              source={disabledEggPlaceholder}
+              style={{ width: 90, height: 85, marginBottom: -5 }}
+              resizeMode='contain'
+            />
+          )}
+        </View>
+        {/* strip */}
+        <View
+          style={{
+            marginTop: -18,
+            marginRight: 4,
+            width: 60,
+            height: 18,
+            borderRadius: 10,
+            backgroundColor: isSelected ? '#B6E3E6' : '#E7E7E7',
+          }}
+        />
+
+        {/* puck under strip */}
+        <View
+          style={{
+            height: 22,
+            marginTop: 2,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {isSelected && (
+            <Image
+              source={puckIcon}
+              style={{
+                width: 24,
+                height: 24,
+                marginTop: 0,
+              }}
+              resizeMode='contain'
+            />
+          )}
+        </View>
+        {/* label */}
+        <AppText
+          className='text-sm text-black/70'
+          style={{
+            marginTop: -43,
+            color: isSelected ? '#0a0a0a' : '#6c6868',
+          }}
+        >
+          {item.label}
+        </AppText>
+      </Pressable>
+    );
+  }
+
+  if (checkingLock) {
+    return (
+      <View className='flex-1 bg-[#F0F8FF] items-center justify-center'>
+        <ActivityIndicator />
+      </View>
+    );
+  }
+
   return (
     <View className='flex-1 bg-[#F0F8FF]'>
-      {/* Header */}
       <View
         className='px-6 pt-28 pb-8'
         style={{
@@ -181,118 +263,53 @@ export default function PlayerEggPickScreen() {
         </View>
       </View>
 
-      {/* Content */}
       <View className='flex-1 px-6 pt-10'>
         <AppText className='text-center text-black/70'>
           This will be your avatar in TIGORI.
         </AppText>
 
-        {/* Eggs grid */}
         <View className='mt-10' style={{ gap: 26 }}>
-          {/* Row 1 */}
           <View className='flex-row justify-between'>
-            {EGGS.slice(0, 3).map((item) => {
-              const isSelected = selected === item.key;
-              const disabled = !item.enabled;
-
-              return (
-                <Pressable
-                  key={item.key}
-                  onPress={() => pickEgg(item)}
-                  style={{
-                    width: 95,
-                    alignItems: 'center',
-                    opacity: disabled ? 0.35 : 1,
-                  }}
-                >
-                  <Image
-                    source={eggPlaceholder}
-                    style={{ width: 78, height: 95 }}
-                    resizeMode='contain'
-                  />
-
-                  {/* underline glow */}
-                  <View
-                    style={{
-                      marginTop: -14,
-                      width: 70,
-                      height: 12,
-                      borderRadius: 10,
-                      backgroundColor: isSelected ? '#B6E3E6' : '#E7E7E7',
-                    }}
-                  />
-
-                  <AppText className='mt-1 text-xs text-black/70'>
-                    {item.label}
-                  </AppText>
-                </Pressable>
-              );
-            })}
+            {EGGS.slice(0, 3).map(renderEgg)}
           </View>
 
-          {/* center circle */}
           <View className='items-center'>
             <View
               style={{
-                width: 84,
-                height: 84,
-                borderRadius: 42,
+                width: 90,
+                height: 90,
+                borderRadius: 45,
                 borderWidth: 1,
                 borderColor: 'rgba(0,0,0,0.08)',
                 backgroundColor: 'rgba(255,255,255,0.25)',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
-            />
+            >
+              {!selected && (
+                <Image
+                  source={puckIcon}
+                  style={{
+                    width: 24,
+                    height: 24,
+                  }}
+                  resizeMode='contain'
+                />
+              )}
+            </View>
           </View>
 
-          {/* Row 2 */}
           <View className='flex-row justify-between'>
-            {EGGS.slice(3, 6).map((item) => {
-              const isSelected = selected === item.key;
-              const disabled = !item.enabled;
-
-              return (
-                <Pressable
-                  key={item.key}
-                  onPress={() => pickEgg(item)}
-                  style={{
-                    width: 95,
-                    alignItems: 'center',
-                    opacity: disabled ? 0.35 : 1,
-                  }}
-                >
-                  <Image
-                    source={eggPlaceholder}
-                    style={{ width: 78, height: 95 }}
-                    resizeMode='contain'
-                  />
-
-                  <View
-                    style={{
-                      marginTop: -14,
-                      width: 70,
-                      height: 12,
-                      borderRadius: 10,
-                      backgroundColor: isSelected ? '#B6E3E6' : '#E7E7E7',
-                    }}
-                  />
-
-                  <AppText className='mt-1 text-xs text-black/70'>
-                    {item.label}
-                  </AppText>
-                </Pressable>
-              );
-            })}
+            {EGGS.slice(3, 6).map(renderEgg)}
           </View>
         </View>
 
-        {/* Error */}
         {!!error && (
           <AppText className='text-[#FF3B30] mt-5 text-sm text-center'>
             {error}
           </AppText>
         )}
 
-        {/* Confirm button */}
         <View className='mt-8'>
           <Pressable
             disabled={!canConfirm || saving}
@@ -315,24 +332,9 @@ export default function PlayerEggPickScreen() {
           <AppText className='mt-3 text-center text-xs text-black/40'>
             After you confirm, you can’t change the avatar.
           </AppText>
-
-          <Pressable
-            onPress={() =>
-              Alert.alert('Dev reset', 'Clear local storage and restart?', [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Reset', style: 'destructive', onPress: devReset },
-              ])
-            }
-            className='mt-6 items-center'
-          >
-            <AppText className='text-black/40 text-xs'>
-              DEV RESET (temporary)
-            </AppText>
-          </Pressable>
         </View>
       </View>
 
-      {/* Overlay */}
       <Modal
         visible={modalOpen}
         transparent

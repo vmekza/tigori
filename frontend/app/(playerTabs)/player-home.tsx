@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from 'react';
+import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import {
   Pressable,
   View,
@@ -20,12 +20,12 @@ import Svg, { Circle, G, Text as SvgText } from 'react-native-svg';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
-const eggWhole = require('../../assets/images/egg-placeholder.png');
-const eggCracks = require('../../assets/images/egg-cracks.png');
-const eggHardCracks = require('../../assets/images/egg-hard-cracks.png');
+const eggWholeAnim = require('../../assets/lottie/egg-sway.json');
+const eggHatchingAnim = require('../../assets/lottie/egg-hatching.json');
 
 const babyBearAnim = require('../../assets/lottie/baby-bear.json');
 const babyBearSpeedAnim = require('../../assets/lottie/baby-bear-speed.json');
+const eggHatchedAlreadyAnim = require('../../assets/lottie/egg-hatched-already.json');
 
 type SkillKey = 'skating' | 'stamina' | 'stickSkills' | 'focus';
 
@@ -186,7 +186,17 @@ export default function PlayerHomeScreen() {
   const activeSkill: SkillKey = (progress?.activeSkill ??
     'skating') as SkillKey;
 
-  const isHatched = eggSpent >= EGG_COST_TO_HATCH;
+  const eggRef = useRef<LottieView>(null);
+  const prevEggStageRef = useRef<number>(-1);
+  const [showBear, setShowBear] = useState(false);
+  const isHatched = showBear;
+
+  const eggVisualStage = useMemo(() => {
+    if (eggSpent >= 30) return 3;
+    if (eggSpent >= 20) return 2;
+    if (eggSpent >= 10) return 1;
+    return 0;
+  }, [eggSpent]);
 
   // if not hatched, always idle
   useEffect(() => {
@@ -196,11 +206,51 @@ export default function PlayerHomeScreen() {
     }
   }, [isHatched]);
 
-  const eggSource = useMemo(() => {
-    if (eggSpent >= 20) return eggHardCracks;
-    if (eggSpent >= 10) return eggCracks;
-    return eggWhole;
-  }, [eggSpent]);
+  // egg changes
+  useEffect(() => {
+    const ref = eggRef.current;
+
+    // first mount / first load
+    if (prevEggStageRef.current === -1) {
+      prevEggStageRef.current = eggVisualStage;
+
+      // if player already hatched before, show bear immediately
+      if (eggVisualStage >= 3) {
+        setShowBear(true);
+        return;
+      }
+
+      // if player opens screen already at stage 1 or 2, show that stage once
+      if (ref) {
+        if (eggVisualStage === 1) {
+          ref.play(0, 25);
+        } else if (eggVisualStage === 2) {
+          ref.play(25, 63);
+        }
+      }
+
+      return;
+    }
+
+    // no stage change
+    if (prevEggStageRef.current === eggVisualStage) return;
+
+    // stage changed
+    prevEggStageRef.current = eggVisualStage;
+
+    if (!ref) return;
+
+    if (eggVisualStage === 1) {
+      setShowBear(false);
+      ref.play(0, 25); // first cracks
+    } else if (eggVisualStage === 2) {
+      setShowBear(false);
+      ref.play(25, 60); // continue from first cracks to more cracks
+    } else if (eggVisualStage === 3) {
+      setShowBear(false);
+      ref.play(60, 85); // final hatch part
+    }
+  }, [eggVisualStage]);
 
   // % ring
   const ringPercent = useMemo(() => {
@@ -799,7 +849,7 @@ export default function PlayerHomeScreen() {
             </View>
 
             {/* Egg or Bear */}
-            {isHatched ? (
+            {showBear ? (
               <LottieView
                 key={`bear-${bearMode}-${bearAnimKey}`}
                 source={bearMode === 'idle' ? babyBearAnim : babyBearSpeedAnim}
@@ -814,11 +864,28 @@ export default function PlayerHomeScreen() {
                 resizeMode='contain'
                 style={{ width: 170, height: 210 }}
               />
-            ) : (
-              <Image
-                source={eggSource}
-                style={{ width: 170, height: 210 }}
+            ) : eggVisualStage === 0 ? (
+              <LottieView
+                source={eggWholeAnim}
+                autoPlay
+                loop
                 resizeMode='contain'
+                style={{ width: 170, height: 210 }}
+              />
+            ) : (
+              <LottieView
+                ref={eggRef}
+                source={eggHatchingAnim}
+                autoPlay={false}
+                loop={false}
+                resizeMode='contain'
+                style={{ width: 170, height: 210 }}
+                onAnimationFinish={() => {
+                  if (eggVisualStage === 3) {
+                    setShowBear(true);
+                    setHatchedModalOpen(true);
+                  }
+                }}
               />
             )}
           </Pressable>
