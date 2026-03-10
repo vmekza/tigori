@@ -1,9 +1,11 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "dist/server.js",
   "scripts": {
     "dev": "ts-node-dev --files src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
     "test": "NODE_ENV=test jest --runInBand",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage"

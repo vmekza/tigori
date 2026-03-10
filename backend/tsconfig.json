@@ -5,6 +5,9 @@
     "moduleResolution": "node16",
     "isolatedModules": true,
 
+    "rootDir": "src",
+    "outDir": "dist",
+
     "lib": ["ES2020"],
     "types": ["node", "jest"],
 

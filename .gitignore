@@ -20,3 +20,5 @@ frontend/web-build
 .DS_Store
 
 .vscode/
+
+dist/
