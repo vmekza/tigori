@@ -51,7 +51,7 @@ const SKILL_META: Record<
     ),
   },
   stickSkills: {
-    label: 'Stickhandling',
+    label: 'Stick handling',
     helper: 'Puck control',
     icon: ({ size, color }) => (
       <MaterialCommunityIcons

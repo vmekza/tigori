@@ -11,7 +11,7 @@ export default function ArenaUnderConstruction() {
         Arena under construction
       </Text>
 
-      <Text className='text-lg font-semibold mb-10'>
+      <Text className='text-lg mb-10'>
         {sport
           ? `The ${sport} arena is coming soon.`
           : 'This arena is coming soon.'}
@@ -22,7 +22,7 @@ export default function ArenaUnderConstruction() {
         className='rounded-full py-5 items-center shadow-lg'
         style={{ backgroundColor: '#7A72B8' }}
       >
-        <Text className='text-white text-lg font-semibold'>Back</Text>
+        <Text className='text-white text-lg'>Back</Text>
       </Pressable>
     </View>
   );

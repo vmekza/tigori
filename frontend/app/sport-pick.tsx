@@ -31,7 +31,6 @@ export default function SportPickScreen() {
 
   const [selected, setSelected] = useState<SportKey | null>(null);
 
-
   const selectedImage = useMemo(() => {
     if (!selected) return null;
     return SPORT_IMAGES[selected];

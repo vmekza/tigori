@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import {
   Pressable,
   View,
-  Image,
   ActivityIndicator,
   Modal,
   Animated,
@@ -14,18 +13,20 @@ import * as SecureStore from 'expo-secure-store';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import LottieView from 'lottie-react-native';
-
-// Circular progress ring + puck
-import Svg, { Circle, G, Text as SvgText } from 'react-native-svg';
+import Svg, {
+  Circle,
+  G,
+  Text as SvgText,
+  Image as SvgImage,
+} from 'react-native-svg';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 const eggWholeAnim = require('../../assets/lottie/egg-sway.json');
 const eggHatchingAnim = require('../../assets/lottie/egg-hatching.json');
-
 const babyBearAnim = require('../../assets/lottie/baby-bear.json');
 const babyBearSpeedAnim = require('../../assets/lottie/baby-bear-speed.json');
-const eggHatchedAlreadyAnim = require('../../assets/lottie/egg-hatched-already.json');
+const puckImg = require('../../assets/images/puck.png');
 
 type SkillKey = 'skating' | 'stamina' | 'stickSkills' | 'focus';
 
@@ -58,6 +59,12 @@ type Profile = {
 
 const EGG_COST_TO_HATCH = 30;
 const AVATAR_GROW_COST = 200;
+const HATCH_TOTAL_FRAMES = 85;
+
+const STAGE_1_FRAME = 8;
+const STAGE_2_FRAME = 22;
+const STAGE_3_FROM_FRAME = 22;
+const STAGE_3_TO_FRAME = 85;
 
 type TapFx = {
   id: string;
@@ -93,6 +100,18 @@ function CircularProgressWithPuck(props: {
 
   const label = `${Math.round(clamped)}%`;
 
+  const labelOffset = puckSize / 2 + 10;
+
+  const dx = puckX - cx;
+  const dy = puckY - cy;
+  const len = Math.sqrt(dx * dx + dy * dy) || 1;
+
+  const ux = dx / len;
+  const uy = dy / len;
+
+  const labelX = puckX - ux * labelOffset;
+  const labelY = puckY - uy * labelOffset + 4;
+
   return (
     <Svg width={size} height={size}>
       {/* track */}
@@ -121,23 +140,42 @@ function CircularProgressWithPuck(props: {
       />
 
       {/* puck + percent */}
-      <G>
-        {/* shadow */}
-        <Circle
-          cx={puckX}
-          cy={puckY + 1.5}
-          r={puckSize / 2 + 1.5}
-          fill={'rgba(0,0,0,0.10)'}
+      {/* <G>
+        <SvgImage
+          x={puckX - puckSize / 2}
+          y={puckY - puckSize / 2}
+          width={puckSize}
+          height={puckSize}
+          href={puckImg}
+          preserveAspectRatio='xMidYMid slice'
         />
-        {/* puck */}
-        <Circle cx={puckX} cy={puckY} r={puckSize / 2} fill={'#0B0F17'} />
-        {/* text */}
         <SvgText
-          x={puckX}
-          y={puckY + 4}
-          fontSize={10}
+          x={puckX - puckSize / 80}
+          y={puckY - puckSize / 3}
+          fontSize={12}
           fontWeight='700'
-          fill={'#FFFFFF'}
+          fill={'#111d35'}
+          textAnchor='middle'
+        >
+          {label}
+        </SvgText>
+      </G> */}
+      <G>
+        <SvgImage
+          x={puckX - puckSize / 2}
+          y={puckY - puckSize / 2}
+          width={puckSize}
+          height={puckSize}
+          href={puckImg}
+          preserveAspectRatio='xMidYMid slice'
+        />
+
+        <SvgText
+          x={labelX}
+          y={labelY}
+          fontSize={12}
+          fontWeight='700'
+          fill={'#111d35'}
           textAnchor='middle'
         >
           {label}
@@ -174,6 +212,7 @@ export default function PlayerHomeScreen() {
   // animation mode
   const [bearMode, setBearMode] = useState<'idle' | 'speed'>('idle');
   const [bearAnimKey, setBearAnimKey] = useState(0);
+  const speedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const pointsAvailable = progress?.pointsAvailable ?? 0;
   const eggSpent = progress?.eggSpent ?? 0;
@@ -187,9 +226,17 @@ export default function PlayerHomeScreen() {
     'skating') as SkillKey;
 
   const eggRef = useRef<LottieView>(null);
-  const prevEggStageRef = useRef<number>(-1);
+  const prevEggStageRef = useRef<number | null>(null);
+
   const [showBear, setShowBear] = useState(false);
+  const [eggProgress, setEggProgress] = useState(0);
+  const [eggSegmentToPlay, setEggSegmentToPlay] = useState<{
+    from: number;
+    to: number;
+  } | null>(null);
+
   const isHatched = showBear;
+  const canOpenAvatarStats = showBear && !hatchedModalOpen && !nameModalOpen;
 
   const eggVisualStage = useMemo(() => {
     if (eggSpent >= 30) return 3;
@@ -208,49 +255,80 @@ export default function PlayerHomeScreen() {
 
   // egg changes
   useEffect(() => {
+    if (!progress) return;
+
     const ref = eggRef.current;
 
-    // first mount / first load
-    if (prevEggStageRef.current === -1) {
+    // just show saved visual state
+    if (prevEggStageRef.current === null) {
       prevEggStageRef.current = eggVisualStage;
 
-      // if player already hatched before, show bear immediately
       if (eggVisualStage >= 3) {
         setShowBear(true);
+        setEggSegmentToPlay(null);
         return;
       }
 
-      // if player opens screen already at stage 1 or 2, show that stage once
-      if (ref) {
-        if (eggVisualStage === 1) {
-          ref.play(0, 25);
-        } else if (eggVisualStage === 2) {
-          ref.play(25, 63);
-        }
+      setShowBear(false);
+      setEggSegmentToPlay(null);
+      if (eggVisualStage === 0) {
+        setEggProgress(0);
+      } else if (eggVisualStage === 1) {
+        setEggProgress(STAGE_1_FRAME / HATCH_TOTAL_FRAMES);
+      } else if (eggVisualStage === 2) {
+        setEggProgress(STAGE_2_FRAME / HATCH_TOTAL_FRAMES);
       }
-
       return;
     }
 
     // no stage change
     if (prevEggStageRef.current === eggVisualStage) return;
 
-    // stage changed
+    // stage changed during this session
     prevEggStageRef.current = eggVisualStage;
 
     if (!ref) return;
 
     if (eggVisualStage === 1) {
       setShowBear(false);
-      ref.play(0, 25); // first cracks
+      setEggSegmentToPlay({ from: 0, to: STAGE_1_FRAME });
+      ref.play(0, STAGE_1_FRAME);
     } else if (eggVisualStage === 2) {
       setShowBear(false);
-      ref.play(25, 60); // continue from first cracks to more cracks
+      setEggSegmentToPlay({ from: STAGE_1_FRAME, to: STAGE_2_FRAME });
+      ref.play(STAGE_1_FRAME, STAGE_2_FRAME);
     } else if (eggVisualStage === 3) {
       setShowBear(false);
-      ref.play(60, 85); // final hatch part
+      setEggSegmentToPlay({ from: STAGE_3_FROM_FRAME, to: STAGE_3_TO_FRAME });
+      ref.play(STAGE_3_FROM_FRAME, STAGE_3_TO_FRAME);
     }
-  }, [eggVisualStage]);
+  }, [eggVisualStage, progress]);
+
+  // avatar speed animation
+  const keepBearInSpeed = useCallback(() => {
+    setBearMode((prev) => {
+      if (prev === 'speed') return prev;
+      setBearAnimKey((k) => k + 1);
+      return 'speed';
+    });
+    if (speedTimeoutRef.current) {
+      clearTimeout(speedTimeoutRef.current);
+    }
+
+    speedTimeoutRef.current = setTimeout(() => {
+      setBearMode('idle');
+      setBearAnimKey((k) => k + 1);
+      speedTimeoutRef.current = null;
+    }, 1200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (speedTimeoutRef.current) {
+        clearTimeout(speedTimeoutRef.current);
+      }
+    };
+  }, []);
 
   // % ring
   const ringPercent = useMemo(() => {
@@ -290,6 +368,8 @@ export default function PlayerHomeScreen() {
 
   const loadHome = useCallback(async () => {
     setLoading(true);
+    prevEggStageRef.current = null;
+
     try {
       const storedName = await SecureStore.getItemAsync('playerFirstName');
       if (storedName) setFirstName(storedName);
@@ -524,7 +604,7 @@ export default function PlayerHomeScreen() {
     [],
   );
 
-  const surpriseName = useCallback(() => {
+  const pickNameForMe = useCallback(() => {
     const pick =
       suggestedNames[Math.floor(Math.random() * suggestedNames.length)];
     setBearName(pick);
@@ -620,15 +700,23 @@ export default function PlayerHomeScreen() {
 
           {/* Stats button */}
           <Pressable
-            onPress={() => router.push('/(playerTabs)/player-avatar-stats')}
+            onPress={() => {
+              if (!canOpenAvatarStats) {
+                setInfoModal('Hatch your Bear to unlock Avatar Stats.');
+                return;
+              }
+
+              router.push('/(playerTabs)/player-avatar-stats');
+            }}
             style={{
-              backgroundColor: '#BFE7E6',
+              backgroundColor: canOpenAvatarStats ? '#BFE7E6' : '#E5E7EB',
               paddingVertical: 12,
               paddingHorizontal: 16,
               borderRadius: 999,
+              opacity: canOpenAvatarStats ? 1 : 0.7,
             }}
           >
-            <AppText className='text-black/75'>Stats</AppText>
+            <AppText className='text-black/75'>Avatar stats</AppText>
           </Pressable>
         </View>
 
@@ -790,8 +878,7 @@ export default function PlayerHomeScreen() {
 
               // switch to speed when hatched and tap happens
               if (isHatched) {
-                setBearMode('speed');
-                setBearAnimKey((k) => k + 1); // restart animation
+                keepBearInSpeed();
               }
 
               const { locationX, locationY } = e.nativeEvent;
@@ -854,13 +941,7 @@ export default function PlayerHomeScreen() {
                 key={`bear-${bearMode}-${bearAnimKey}`}
                 source={bearMode === 'idle' ? babyBearAnim : babyBearSpeedAnim}
                 autoPlay
-                loop={bearMode === 'idle'}
-                onAnimationFinish={() => {
-                  if (bearMode === 'speed') {
-                    setBearMode('idle');
-                    setBearAnimKey((k) => k + 1);
-                  }
-                }}
+                loop={true}
                 resizeMode='contain'
                 style={{ width: 170, height: 210 }}
               />
@@ -876,14 +957,21 @@ export default function PlayerHomeScreen() {
               <LottieView
                 ref={eggRef}
                 source={eggHatchingAnim}
+                progress={eggSegmentToPlay ? undefined : eggProgress}
                 autoPlay={false}
                 loop={false}
                 resizeMode='contain'
                 style={{ width: 170, height: 210 }}
                 onAnimationFinish={() => {
-                  if (eggVisualStage === 3) {
+                  if (eggVisualStage === 1) {
+                    setEggProgress(STAGE_1_FRAME / HATCH_TOTAL_FRAMES);
+                    setEggSegmentToPlay(null);
+                  } else if (eggVisualStage === 2) {
+                    setEggProgress(STAGE_2_FRAME / HATCH_TOTAL_FRAMES);
+                    setEggSegmentToPlay(null);
+                  } else if (eggVisualStage === 3) {
+                    setEggSegmentToPlay(null);
                     setShowBear(true);
-                    setHatchedModalOpen(true);
                   }
                 }}
               />
@@ -1020,7 +1108,7 @@ export default function PlayerHomeScreen() {
             </AppText>
 
             <AppText className='text-black/60 text-center mt-2'>
-              Pick a name and your jersey number.
+              Type your own name or tap the button to get one.
             </AppText>
 
             <View style={{ marginTop: 14 }}>
@@ -1028,7 +1116,8 @@ export default function PlayerHomeScreen() {
               <TextInput
                 value={bearName}
                 onChangeText={setBearName}
-                placeholder='e.g. Storm'
+                placeholder='Enter a name'
+                placeholderTextColor='#989a9c'
                 maxLength={20}
                 autoCapitalize='words'
                 style={{
@@ -1041,44 +1130,20 @@ export default function PlayerHomeScreen() {
                 }}
               />
 
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+              <View style={{ marginTop: 10, alignItems: 'center' }}>
                 <Pressable
-                  onPress={surpriseName}
+                  onPress={pickNameForMe}
                   style={{
                     backgroundColor: '#BFE7E6',
                     paddingVertical: 10,
-                    paddingHorizontal: 14,
+                    paddingHorizontal: 18,
                     borderRadius: 999,
                   }}
                 >
-                  <AppText className='text-black/75'>Surprise me 🎲</AppText>
+                  <AppText className='text-black/75'>
+                    Pick a name for me
+                  </AppText>
                 </Pressable>
-
-                <View
-                  style={{
-                    flex: 1,
-                    flexDirection: 'row',
-                    gap: 8,
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  {suggestedNames.slice(0, 4).map((n) => (
-                    <Pressable
-                      key={n}
-                      onPress={() => setBearName(n)}
-                      style={{
-                        backgroundColor: 'white',
-                        borderWidth: 1,
-                        borderColor: 'rgba(0,0,0,0.08)',
-                        paddingVertical: 8,
-                        paddingHorizontal: 12,
-                        borderRadius: 999,
-                      }}
-                    >
-                      <AppText className='text-black/70'>{n}</AppText>
-                    </Pressable>
-                  ))}
-                </View>
               </View>
             </View>
 
@@ -1087,7 +1152,12 @@ export default function PlayerHomeScreen() {
 
               <ScrollView style={{ maxHeight: 220 }}>
                 <View
-                  style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                  }}
                 >
                   {Array.from({ length: 99 }, (_, i) => i + 1).map((n) => {
                     const selected = bearNumber === n;
@@ -1096,7 +1166,7 @@ export default function PlayerHomeScreen() {
                         key={n}
                         onPress={() => setBearNumber(n)}
                         style={{
-                          width: '18%',
+                          width: '18.5%',
                           paddingVertical: 10,
                           borderRadius: 12,
                           alignItems: 'center',
