@@ -84,7 +84,7 @@ export default function CoachAuthScreen() {
   return (
     <View className='flex-1 bg-[#F6F2EA] px-6 pt-20'>
       <AppText weight='bold' className='text-3xl mb-6'>
-        {mode === 'register' ? 'Coach Sign up' : 'Coach Login'}
+        {mode === 'register' ? 'Sign up' : 'Login'}
       </AppText>
 
       {/* Mode switch */}

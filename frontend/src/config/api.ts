@@ -6,5 +6,8 @@ function getDevHost(): string {
   return host ?? 'localhost';
 }
 
+// export const API_URL =
+//   process.env.EXPO_PUBLIC_API_URL ?? `http://${getDevHost()}:4000`;
 export const API_URL =
-  process.env.EXPO_PUBLIC_API_URL ?? `http://${getDevHost()}:4000`;
+  process.env.EXPO_PUBLIC_API_URL ??
+  (__DEV__ ? `http://${getDevHost()}:4000` : '');

@@ -7,6 +7,7 @@ import {
   Animated,
   TextInput,
   ScrollView,
+  Image,
 } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import * as SecureStore from 'expo-secure-store';
@@ -23,9 +24,11 @@ import Svg, {
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 const eggWholeAnim = require('../../assets/lottie/egg-sway.json');
-const eggHatchingAnim = require('../../assets/lottie/egg-hatching.json');
 const babyBearAnim = require('../../assets/lottie/baby-bear.json');
 const babyBearSpeedAnim = require('../../assets/lottie/baby-bear-speed.json');
+
+const firstCracksImg = require('../../assets/images/first-cracks.png');
+const secondCracksImg = require('../../assets/images/second-cracks.png');
 const puckImg = require('../../assets/images/puck.png');
 
 type SkillKey = 'skating' | 'stamina' | 'stickSkills' | 'focus';
@@ -41,12 +44,8 @@ type Progress = {
   pointsTotal: number;
   pointsAvailable: number;
   level: number;
-  eggStage: number;
   eggSpent: number;
-
-  // spent after hatch
   avatarSpent: number;
-
   skills: AvatarSkills;
   activeSkill: SkillKey;
 };
@@ -57,15 +56,6 @@ type Profile = {
   avatarNumber: number | null;
 };
 
-const EGG_COST_TO_HATCH = 30;
-const AVATAR_GROW_COST = 200;
-const HATCH_TOTAL_FRAMES = 85;
-
-const STAGE_1_FRAME = 8;
-const STAGE_2_FRAME = 22;
-const STAGE_3_FROM_FRAME = 22;
-const STAGE_3_TO_FRAME = 85;
-
 type TapFx = {
   id: string;
   x: number;
@@ -73,7 +63,6 @@ type TapFx = {
   anim: Animated.Value;
 };
 
-// progress ring with moving puck
 function CircularProgressWithPuck(props: {
   percent: number;
   size: number;
@@ -91,7 +80,6 @@ function CircularProgressWithPuck(props: {
   const circumference = 2 * Math.PI * r;
   const dashOffset = circumference - (clamped / 100) * circumference;
 
-  // puck angle: start at top (-90°)
   const angleDeg = (clamped / 100) * 360 - 90;
   const angleRad = (angleDeg * Math.PI) / 180;
 
@@ -114,7 +102,6 @@ function CircularProgressWithPuck(props: {
 
   return (
     <Svg width={size} height={size}>
-      {/* track */}
       <Circle
         cx={cx}
         cy={cy}
@@ -124,7 +111,6 @@ function CircularProgressWithPuck(props: {
         fill='transparent'
       />
 
-      {/* progress */}
       <Circle
         cx={cx}
         cy={cy}
@@ -139,27 +125,6 @@ function CircularProgressWithPuck(props: {
         origin={`${cx}, ${cy}`}
       />
 
-      {/* puck + percent */}
-      {/* <G>
-        <SvgImage
-          x={puckX - puckSize / 2}
-          y={puckY - puckSize / 2}
-          width={puckSize}
-          height={puckSize}
-          href={puckImg}
-          preserveAspectRatio='xMidYMid slice'
-        />
-        <SvgText
-          x={puckX - puckSize / 80}
-          y={puckY - puckSize / 3}
-          fontSize={12}
-          fontWeight='700'
-          fill={'#111d35'}
-          textAnchor='middle'
-        >
-          {label}
-        </SvgText>
-      </G> */}
       <G>
         <SvgImage
           x={puckX - puckSize / 2}
@@ -203,13 +168,11 @@ export default function PlayerHomeScreen() {
   const [hatchedModalOpen, setHatchedModalOpen] = useState(false);
   const [tapFx, setTapFx] = useState<TapFx[]>([]);
 
-  // avatar name and number modal
   const [nameModalOpen, setNameModalOpen] = useState(false);
   const [bearName, setBearName] = useState('');
   const [bearNumber, setBearNumber] = useState<number | null>(null);
   const [savingName, setSavingName] = useState(false);
 
-  // animation mode
   const [bearMode, setBearMode] = useState<'idle' | 'speed'>('idle');
   const [bearAnimKey, setBearAnimKey] = useState(0);
   const speedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -225,18 +188,8 @@ export default function PlayerHomeScreen() {
   const activeSkill: SkillKey = (progress?.activeSkill ??
     'skating') as SkillKey;
 
-  const eggRef = useRef<LottieView>(null);
-  const prevEggStageRef = useRef<number | null>(null);
-
-  const [showBear, setShowBear] = useState(false);
-  const [eggProgress, setEggProgress] = useState(0);
-  const [eggSegmentToPlay, setEggSegmentToPlay] = useState<{
-    from: number;
-    to: number;
-  } | null>(null);
-
-  const isHatched = showBear;
-  const canOpenAvatarStats = showBear && !hatchedModalOpen && !nameModalOpen;
+  const EGG_COST_TO_HATCH = 30;
+  const AVATAR_GROW_COST = 200;
 
   const eggVisualStage = useMemo(() => {
     if (eggSpent >= 30) return 3;
@@ -245,7 +198,9 @@ export default function PlayerHomeScreen() {
     return 0;
   }, [eggSpent]);
 
-  // if not hatched, always idle
+  const isHatched = eggSpent >= EGG_COST_TO_HATCH;
+  const canOpenAvatarStats = isHatched && !hatchedModalOpen && !nameModalOpen;
+
   useEffect(() => {
     if (!isHatched) {
       setBearMode('idle');
@@ -253,64 +208,13 @@ export default function PlayerHomeScreen() {
     }
   }, [isHatched]);
 
-  // egg changes
-  useEffect(() => {
-    if (!progress) return;
-
-    const ref = eggRef.current;
-
-    // just show saved visual state
-    if (prevEggStageRef.current === null) {
-      prevEggStageRef.current = eggVisualStage;
-
-      if (eggVisualStage >= 3) {
-        setShowBear(true);
-        setEggSegmentToPlay(null);
-        return;
-      }
-
-      setShowBear(false);
-      setEggSegmentToPlay(null);
-      if (eggVisualStage === 0) {
-        setEggProgress(0);
-      } else if (eggVisualStage === 1) {
-        setEggProgress(STAGE_1_FRAME / HATCH_TOTAL_FRAMES);
-      } else if (eggVisualStage === 2) {
-        setEggProgress(STAGE_2_FRAME / HATCH_TOTAL_FRAMES);
-      }
-      return;
-    }
-
-    // no stage change
-    if (prevEggStageRef.current === eggVisualStage) return;
-
-    // stage changed during this session
-    prevEggStageRef.current = eggVisualStage;
-
-    if (!ref) return;
-
-    if (eggVisualStage === 1) {
-      setShowBear(false);
-      setEggSegmentToPlay({ from: 0, to: STAGE_1_FRAME });
-      ref.play(0, STAGE_1_FRAME);
-    } else if (eggVisualStage === 2) {
-      setShowBear(false);
-      setEggSegmentToPlay({ from: STAGE_1_FRAME, to: STAGE_2_FRAME });
-      ref.play(STAGE_1_FRAME, STAGE_2_FRAME);
-    } else if (eggVisualStage === 3) {
-      setShowBear(false);
-      setEggSegmentToPlay({ from: STAGE_3_FROM_FRAME, to: STAGE_3_TO_FRAME });
-      ref.play(STAGE_3_FROM_FRAME, STAGE_3_TO_FRAME);
-    }
-  }, [eggVisualStage, progress]);
-
-  // avatar speed animation
   const keepBearInSpeed = useCallback(() => {
     setBearMode((prev) => {
       if (prev === 'speed') return prev;
       setBearAnimKey((k) => k + 1);
       return 'speed';
     });
+
     if (speedTimeoutRef.current) {
       clearTimeout(speedTimeoutRef.current);
     }
@@ -330,12 +234,12 @@ export default function PlayerHomeScreen() {
     };
   }, []);
 
-  // % ring
   const ringPercent = useMemo(() => {
     if (!isHatched) {
       const pct = Math.floor((eggSpent / EGG_COST_TO_HATCH) * 100);
       return Math.max(0, Math.min(100, pct));
     }
+
     const inside = avatarSpent % AVATAR_GROW_COST;
     const pct = Math.floor((inside / AVATAR_GROW_COST) * 100);
     return Math.max(0, Math.min(100, pct));
@@ -343,6 +247,7 @@ export default function PlayerHomeScreen() {
 
   const nextStepIn = useMemo(() => {
     if (!isHatched) return Math.max(0, EGG_COST_TO_HATCH - eggSpent);
+
     const inside = avatarSpent % AVATAR_GROW_COST;
     return Math.max(0, AVATAR_GROW_COST - inside);
   }, [isHatched, eggSpent, avatarSpent]);
@@ -354,21 +259,22 @@ export default function PlayerHomeScreen() {
 
   const getTutorialKey = useCallback(async () => {
     const playerId = await SecureStore.getItemAsync('playerId');
-    if (playerId && playerId.trim().length > 0)
+    if (playerId && playerId.trim().length > 0) {
       return `playerTutorialDone_${playerId}`;
+    }
     return 'playerTutorialDone';
   }, []);
 
   const getHatchedKey = useCallback(async () => {
     const playerId = await SecureStore.getItemAsync('playerId');
-    if (playerId && playerId.trim().length > 0)
+    if (playerId && playerId.trim().length > 0) {
       return `playerHatchedShown_${playerId}`;
+    }
     return 'playerHatchedShown';
   }, []);
 
   const loadHome = useCallback(async () => {
     setLoading(true);
-    prevEggStageRef.current = null;
 
     try {
       const storedName = await SecureStore.getItemAsync('playerFirstName');
@@ -380,7 +286,6 @@ export default function PlayerHomeScreen() {
         return;
       }
 
-      // progress
       const res = await fetch(`${API_URL}/player/progress`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -391,7 +296,6 @@ export default function PlayerHomeScreen() {
           pointsTotal: progData.pointsTotal ?? 0,
           pointsAvailable: progData.pointsAvailable ?? 0,
           level: progData.level ?? 0,
-          eggStage: progData.eggStage ?? 0,
           eggSpent: progData.eggSpent ?? 0,
           avatarSpent: progData.avatarSpent ?? 0,
           skills: progData.skills ?? {
@@ -406,7 +310,6 @@ export default function PlayerHomeScreen() {
         setProgress(null);
       }
 
-      // profile
       const profRes = await fetch(`${API_URL}/player/profile`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -421,21 +324,30 @@ export default function PlayerHomeScreen() {
         setProfile(p);
 
         const hatchedNow = (progData?.eggSpent ?? 0) >= 30;
-        if (hatchedNow && (!p.avatarName || p.avatarNumber == null)) {
-          setNameModalOpen(true);
+        const missingIdentity = !p.avatarName || p.avatarNumber == null;
+
+        if (hatchedNow && missingIdentity) {
+          const hatchedKey = await getHatchedKey();
+          const alreadyShown = await SecureStore.getItemAsync(hatchedKey);
+
+          if (alreadyShown) {
+            setNameModalOpen(true);
+          } else {
+            setNameModalOpen(false);
+          }
+        } else {
+          setNameModalOpen(false);
         }
       } else {
         setProfile(null);
       }
 
-      // check-in today
       const checkRes = await fetch(`${API_URL}/player/checkins/today`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const checkData = await checkRes.json().catch(() => ({}));
       setCheckinDoneToday(checkRes.ok ? !!checkData.done : false);
 
-      // tutorial
       const tutKey = await getTutorialKey();
       const tutDone = await SecureStore.getItemAsync(tutKey);
       setTutorialStep(!tutDone ? 0 : null);
@@ -447,11 +359,7 @@ export default function PlayerHomeScreen() {
     } finally {
       setLoading(false);
     }
-  }, [router, getTutorialKey]);
-
-  useEffect(() => {
-    loadHome();
-  }, [loadHome]);
+  }, [router, getTutorialKey, getHatchedKey]);
 
   useFocusEffect(
     useCallback(() => {
@@ -485,7 +393,6 @@ export default function PlayerHomeScreen() {
     });
   }, []);
 
-  // choose active skill (after hatch)
   const setSkill = useCallback(
     async (skill: SkillKey) => {
       try {
@@ -525,8 +432,7 @@ export default function PlayerHomeScreen() {
     [router],
   );
 
-  // tap egg/bear: spend points
-  const tapEgg = useCallback(async () => {
+  const handleAvatarTap = useCallback(async () => {
     try {
       const token = await SecureStore.getItemAsync('token');
       if (!token) {
@@ -556,7 +462,6 @@ export default function PlayerHomeScreen() {
           pointsAvailable:
             data.progress.pointsAvailable ?? prev?.pointsAvailable ?? 0,
           level: data.progress.level ?? prev?.level ?? 0,
-          eggStage: data.progress.eggStage ?? prev?.eggStage ?? 0,
           eggSpent: data.progress.eggSpent ?? prev?.eggSpent ?? 0,
           avatarSpent: data.progress.avatarSpent ?? prev?.avatarSpent ?? 0,
           skills: data.progress.skills ?? prev?.skills ?? skills,
@@ -583,10 +488,22 @@ export default function PlayerHomeScreen() {
       if (!already) {
         setHatchedModalOpen(true);
         await SecureStore.setItemAsync(key, 'yes');
+        return;
+      }
+
+      if (!profile?.avatarName || profile?.avatarNumber == null) {
+        setNameModalOpen(true);
       }
     }
+
     maybeShowHatched();
-  }, [progress?.eggSpent, progress, getHatchedKey]);
+  }, [
+    progress?.eggSpent,
+    progress,
+    profile?.avatarName,
+    profile?.avatarNumber,
+    getHatchedKey,
+  ]);
 
   const suggestedNames = useMemo(
     () => [
@@ -610,18 +527,19 @@ export default function PlayerHomeScreen() {
     setBearName(pick);
   }, [suggestedNames]);
 
-  // save avatar name and number
   const saveAvatarIdentity = useCallback(async () => {
     if (!bearName.trim()) {
       setInfoModal('Pick a name for your Bear 🙂');
       return;
     }
+
     if (bearNumber == null) {
       setInfoModal('Pick a number 🙂');
       return;
     }
 
     setSavingName(true);
+
     try {
       const token = await SecureStore.getItemAsync('token');
       if (!token) {
@@ -683,7 +601,6 @@ export default function PlayerHomeScreen() {
 
   return (
     <View className='flex-1 bg-[#F0F8FF]'>
-      {/* TOP BAR */}
       <View className='px-6 pt-16'>
         <View className='flex-row items-center justify-between'>
           <View>
@@ -698,7 +615,6 @@ export default function PlayerHomeScreen() {
             )}
           </View>
 
-          {/* Stats button */}
           <Pressable
             onPress={() => {
               if (!canOpenAvatarStats) {
@@ -720,7 +636,6 @@ export default function PlayerHomeScreen() {
           </Pressable>
         </View>
 
-        {/* Points row */}
         <View
           style={{
             marginTop: 14,
@@ -770,7 +685,6 @@ export default function PlayerHomeScreen() {
         </View>
       </View>
 
-      {/* CENTER AREA */}
       <View
         style={{
           flex: 1,
@@ -780,7 +694,6 @@ export default function PlayerHomeScreen() {
           paddingTop: 10,
         }}
       >
-        {/* Skill picker */}
         {isHatched && (
           <View
             style={{
@@ -813,6 +726,7 @@ export default function PlayerHomeScreen() {
             >
               {skillButtons.map((b) => {
                 const selected = activeSkill === b.key;
+
                 return (
                   <Pressable
                     key={b.key}
@@ -854,7 +768,6 @@ export default function PlayerHomeScreen() {
           </View>
         )}
 
-        {/* Avatar and progress bar */}
         <View
           style={{
             width: ringSize,
@@ -876,7 +789,6 @@ export default function PlayerHomeScreen() {
             onPressIn={(e) => {
               if ((progress?.pointsAvailable ?? 0) <= 0) return;
 
-              // switch to speed when hatched and tap happens
               if (isHatched) {
                 keepBearInSpeed();
               }
@@ -884,7 +796,7 @@ export default function PlayerHomeScreen() {
               const { locationX, locationY } = e.nativeEvent;
               spawnMinusOne(locationX, locationY);
             }}
-            onPress={tapEgg}
+            onPress={handleAvatarTap}
             style={{
               width: ringSize - 44,
               height: ringSize - 44,
@@ -894,7 +806,6 @@ export default function PlayerHomeScreen() {
               backgroundColor: 'rgba(0,0,0,0.03)',
             }}
           >
-            {/* -1 fx */}
             <View
               pointerEvents='none'
               style={{ position: 'absolute', inset: 0, zIndex: 10 }}
@@ -935,13 +846,12 @@ export default function PlayerHomeScreen() {
               })}
             </View>
 
-            {/* Egg or Bear */}
-            {showBear ? (
+            {isHatched ? (
               <LottieView
                 key={`bear-${bearMode}-${bearAnimKey}`}
                 source={bearMode === 'idle' ? babyBearAnim : babyBearSpeedAnim}
                 autoPlay
-                loop={true}
+                loop
                 resizeMode='contain'
                 style={{ width: 170, height: 210 }}
               />
@@ -953,27 +863,17 @@ export default function PlayerHomeScreen() {
                 resizeMode='contain'
                 style={{ width: 170, height: 210 }}
               />
-            ) : (
-              <LottieView
-                ref={eggRef}
-                source={eggHatchingAnim}
-                progress={eggSegmentToPlay ? undefined : eggProgress}
-                autoPlay={false}
-                loop={false}
+            ) : eggVisualStage === 1 ? (
+              <Image
+                source={firstCracksImg}
                 resizeMode='contain'
-                style={{ width: 170, height: 210 }}
-                onAnimationFinish={() => {
-                  if (eggVisualStage === 1) {
-                    setEggProgress(STAGE_1_FRAME / HATCH_TOTAL_FRAMES);
-                    setEggSegmentToPlay(null);
-                  } else if (eggVisualStage === 2) {
-                    setEggProgress(STAGE_2_FRAME / HATCH_TOTAL_FRAMES);
-                    setEggSegmentToPlay(null);
-                  } else if (eggVisualStage === 3) {
-                    setEggSegmentToPlay(null);
-                    setShowBear(true);
-                  }
-                }}
+                style={{ width: 170, height: 140 }}
+              />
+            ) : (
+              <Image
+                source={secondCracksImg}
+                resizeMode='contain'
+                style={{ width: 170, height: 140 }}
               />
             )}
           </Pressable>
@@ -984,15 +884,14 @@ export default function PlayerHomeScreen() {
         </AppText>
       </View>
 
-      {/* BOTTOM */}
       <View style={{ paddingHorizontal: 24, paddingBottom: 22, paddingTop: 6 }}>
         <Pressable
-          disabled={checkinDoneToday}
           onPress={() => {
             if (checkinDoneToday) {
               setCheckinDoneModal(true);
               return;
             }
+
             router.push('/(playerTabs)/player-checkin');
           }}
           style={{
@@ -1012,7 +911,6 @@ export default function PlayerHomeScreen() {
         </Pressable>
       </View>
 
-      {/* Info modal */}
       <Modal visible={!!infoModal} transparent animationType='fade'>
         <View className='flex-1 bg-black/50 items-center justify-center px-8'>
           <View
@@ -1045,7 +943,6 @@ export default function PlayerHomeScreen() {
         </View>
       </Modal>
 
-      {/* Hurrah modal */}
       <Modal visible={hatchedModalOpen} transparent animationType='fade'>
         <View className='flex-1 bg-black/50 items-center justify-center px-8'>
           <View
@@ -1061,6 +958,7 @@ export default function PlayerHomeScreen() {
             <AppText weight='semibold' className='text-black/90 text-lg'>
               Hurrah!
             </AppText>
+
             <AppText className='text-black/70 mt-3 text-center'>
               Your Bear hatched!
             </AppText>
@@ -1068,6 +966,7 @@ export default function PlayerHomeScreen() {
             <Pressable
               onPress={() => {
                 setHatchedModalOpen(false);
+
                 if (!profile?.avatarName || profile?.avatarNumber == null) {
                   setNameModalOpen(true);
                 }
@@ -1088,7 +987,6 @@ export default function PlayerHomeScreen() {
         </View>
       </Modal>
 
-      {/* Name modal */}
       <Modal visible={nameModalOpen} transparent animationType='fade'>
         <View className='flex-1 bg-black/50 items-center justify-center px-6'>
           <View
@@ -1161,6 +1059,7 @@ export default function PlayerHomeScreen() {
                 >
                   {Array.from({ length: 99 }, (_, i) => i + 1).map((n) => {
                     const selected = bearNumber === n;
+
                     return (
                       <Pressable
                         key={n}
@@ -1212,7 +1111,6 @@ export default function PlayerHomeScreen() {
         </View>
       </Modal>
 
-      {/* Check-in done modal */}
       <Modal visible={checkinDoneModal} transparent animationType='fade'>
         <View className='flex-1 bg-black/50 items-center justify-center px-8'>
           <View
@@ -1228,6 +1126,7 @@ export default function PlayerHomeScreen() {
             <AppText weight='semibold' className='text-black/90 text-lg'>
               Check-in is done for today
             </AppText>
+
             <AppText className='text-center text-black/70 mt-3'>
               Come back tomorrow to earn more points.
             </AppText>
@@ -1250,7 +1149,6 @@ export default function PlayerHomeScreen() {
         </View>
       </Modal>
 
-      {/* Tutorial modal */}
       <Modal visible={tutorialStep !== null} transparent animationType='fade'>
         <View className='flex-1 bg-black/50 items-center justify-center px-8'>
           <View
@@ -1272,8 +1170,11 @@ export default function PlayerHomeScreen() {
 
             <Pressable
               onPress={async () => {
-                if (tutorialStep === 2) await finishTutorial();
-                else await nextTutorial();
+                if (tutorialStep === 2) {
+                  await finishTutorial();
+                } else {
+                  await nextTutorial();
+                }
               }}
               style={{
                 marginTop: 14,
