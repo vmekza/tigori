@@ -237,7 +237,7 @@ export default function PlayerLoginScreen() {
         {!hasPlayerId && (
           <>
             <AppText className='text-black/60'>
-              First login on this phone — enter team code and your name.
+              First login on this phone? Enter team code and your name.
             </AppText>
 
             <TextInput
@@ -247,6 +247,7 @@ export default function PlayerLoginScreen() {
                 setJoinCode(t);
               }}
               placeholder='Join code'
+              placeholderTextColor='#989a9c'
               className='bg-white rounded-2xl px-4 py-4 mt-6'
               autoCapitalize='characters'
               autoCorrect={false}
@@ -271,6 +272,7 @@ export default function PlayerLoginScreen() {
                 setLastName(t);
               }}
               placeholder='Last name'
+              placeholderTextColor='#989a9c'
               className='bg-white rounded-2xl px-4 py-4 mt-3'
               autoCapitalize='words'
               autoCorrect={false}
@@ -291,6 +293,7 @@ export default function PlayerLoginScreen() {
           keyboardType='number-pad'
           maxLength={4}
           placeholder='PIN'
+          placeholderTextColor='#989a9c'
           secureTextEntry
           className='bg-white rounded-2xl px-4 py-4 mt-3'
         />

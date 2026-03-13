@@ -157,14 +157,14 @@ export async function spendEggPoints(params: {
     if (toAvatar > 0) {
       state.avatarSpent += toAvatar;
 
-      // ✅ spend AFTER hatch should train selected skill
+      // spend AFTER hatch should train selected skill
       const key = state.activeSkill as SkillKey;
       state.skills[key] = (state.skills[key] ?? 0) + toAvatar;
     }
   } else {
     state.avatarSpent += count;
 
-    // ✅ train selected skill
+    // train selected skill
     const key = state.activeSkill as SkillKey;
     state.skills[key] = (state.skills[key] ?? 0) + count;
   }

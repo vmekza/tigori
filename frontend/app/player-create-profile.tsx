@@ -89,7 +89,6 @@ export default function PlayerCreateProfileScreen() {
         <TextInput
           value={firstName}
           onChangeText={setFirstName}
-          placeholder='e.g. Max'
           className='bg-white rounded-2xl px-4 py-4'
           autoCapitalize='words'
           autoCorrect={false}
@@ -103,7 +102,6 @@ export default function PlayerCreateProfileScreen() {
         <TextInput
           value={lastName}
           onChangeText={setLastName}
-          placeholder='e.g. Mad'
           className='bg-white rounded-2xl px-4 py-4'
           autoCapitalize='words'
           autoCorrect={false}
@@ -119,7 +117,6 @@ export default function PlayerCreateProfileScreen() {
           onChangeText={(t) => setPin(t.replace(/\D/g, ''))}
           keyboardType='number-pad'
           maxLength={4}
-          placeholder='••••'
           className='bg-white rounded-2xl px-4 py-4'
           returnKeyType='next'
           secureTextEntry
