@@ -7,6 +7,7 @@ import { AvatarState } from '../models/AvatarState';
 import { asyncHandler } from '../utils/asyncHandler';
 import { logEvent } from '../utils/logger';
 import { awardPoints } from '../services/progressService';
+import { trackPlayerEvent } from '../services/analyticsService';
 
 export const playerAuthRoutes = Router();
 
@@ -79,6 +80,13 @@ playerAuthRoutes.post(
       pinHash,
       hasSelectedEgg: false,
       hasHatched: false,
+    });
+
+    await trackPlayerEvent({
+      playerId: player._id.toString(),
+      teamId: team._id.toString(),
+      eventType: 'player_joined_team',
+      source: 'backend',
     });
 
     await AvatarState.create({
@@ -156,6 +164,13 @@ playerAuthRoutes.post(
 
     logEvent('info', 'player_logged_in', { playerId: player._id.toString() });
 
+    await trackPlayerEvent({
+      playerId: player._id.toString(),
+      teamId: team._id.toString(),
+      eventType: 'player_logged_in',
+      source: 'backend',
+    });
+
     return res.json({
       token,
       playerId: player._id.toString(),
@@ -190,6 +205,13 @@ playerAuthRoutes.post(
 
     logEvent('info', 'player_logged_in_pin', {
       playerId: player._id.toString(),
+    });
+
+    await trackPlayerEvent({
+      playerId: player._id.toString(),
+      teamId: player.teamId.toString(),
+      eventType: 'player_logged_in',
+      source: 'backend',
     });
 
     return res.json({

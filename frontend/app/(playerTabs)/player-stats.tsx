@@ -11,6 +11,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useFocusEffect } from '@react-navigation/native';
 import { AppText } from '@/components/ui/AppText';
 import Svg, { Path, Circle, G, Text as SvgText } from 'react-native-svg';
+import { trackPlayerEvent } from '@/src/utils/trackPlayerEvent';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -275,6 +276,7 @@ export default function PlayerStatsScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      void trackPlayerEvent('stats_opened', 'player-stats');
       if (range === 'custom') {
         if (isDateKey(fromKey) && isDateKey(toKey)) {
           fetchStats('custom', { from: fromKey, to: toKey });
@@ -287,9 +289,9 @@ export default function PlayerStatsScreen() {
     }, [range, fromKey, toKey, fetchStats]),
   );
 
-  useEffect(() => {
-    fetchStats('7d');
-  }, []);
+  // useEffect(() => {
+  //   fetchStats('7d');
+  // }, []);
 
   const series = useMemo(() => stats?.series ?? [], [stats]);
   const title = useMemo(() => prettyRangeLabel(range), [range]);

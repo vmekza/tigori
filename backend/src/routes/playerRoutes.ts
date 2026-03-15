@@ -13,9 +13,92 @@ import {
 } from '../services/progressService';
 import { Player } from '../models/Player';
 import { Team } from '../models/Team';
+import { trackPlayerEvent } from '../services/analyticsService';
 
 export const playerRoutes = Router();
 playerRoutes.use(requirePlayerAuth);
+
+// POST analytic events
+playerRoutes.post(
+  '/analytics/event',
+  asyncHandler(async (req, res) => {
+    const playerId = String((req as any).playerId);
+    const teamId = String((req as any).teamId);
+
+    const { eventType, screen, meta } = req.body as {
+      eventType?: string;
+      screen?: string;
+      meta?: Record<string, unknown>;
+    };
+
+    const allowed = [
+      'home_opened',
+      'checkin_opened',
+      'stats_opened',
+      'profile_opened',
+    ];
+
+    if (!eventType || !allowed.includes(eventType)) {
+      return res.status(400).json({ error: 'Invalid eventType' });
+    }
+
+    await trackPlayerEvent({
+      playerId,
+      teamId,
+      eventType: eventType as
+        | 'home_opened'
+        | 'checkin_opened'
+        | 'stats_opened'
+        | 'profile_opened',
+      source: 'frontend',
+      screen,
+      meta,
+    });
+
+    return res.status(201).json({ ok: true });
+  }),
+);
+
+// frontend analytics events
+playerRoutes.post(
+  '/analytics/event',
+  asyncHandler(async (req, res) => {
+    const playerId = String((req as any).playerId);
+    const teamId = String((req as any).teamId);
+
+    const { eventType, screen, meta } = req.body as {
+      eventType?: string;
+      screen?: string;
+      meta?: Record<string, unknown>;
+    };
+
+    const allowed = [
+      'home_opened',
+      'checkin_opened',
+      'stats_opened',
+      'profile_opened',
+    ];
+
+    if (!eventType || !allowed.includes(eventType)) {
+      return res.status(400).json({ error: 'Invalid eventType' });
+    }
+
+    await trackPlayerEvent({
+      playerId,
+      teamId,
+      eventType: eventType as
+        | 'home_opened'
+        | 'checkin_opened'
+        | 'stats_opened'
+        | 'profile_opened',
+      source: 'frontend',
+      screen,
+      meta,
+    });
+
+    return res.status(201).json({ ok: true });
+  }),
+);
 
 // egg pick
 playerRoutes.post(
@@ -41,6 +124,14 @@ playerRoutes.post(
     await player.save();
 
     logEvent('info', 'egg_selected', { playerId, animal });
+
+    await trackPlayerEvent({
+      playerId,
+      teamId: player.teamId.toString(),
+      eventType: 'egg_selected',
+      source: 'backend',
+      meta: { animal },
+    });
 
     return res.json({
       ok: true,
@@ -169,6 +260,17 @@ playerRoutes.post(
     player.avatarNumber = Math.floor(num);
     await player.save();
 
+    await trackPlayerEvent({
+      playerId,
+      teamId: player.teamId.toString(),
+      eventType: 'avatar_customized',
+      source: 'backend',
+      meta: {
+        avatarName: player.avatarName,
+        avatarNumber: player.avatarNumber,
+      },
+    });
+
     return res.json({
       ok: true,
       avatarName: player.avatarName,
@@ -215,6 +317,19 @@ playerRoutes.post(
       sleepQuality,
       stressLoad,
       energy,
+    });
+
+    await trackPlayerEvent({
+      playerId,
+      teamId,
+      eventType: 'checkin_submitted',
+      source: 'backend',
+      meta: {
+        dateKey,
+        sleepQuality,
+        stressLoad,
+        energy,
+      },
     });
 
     const state: any = await awardPoints({

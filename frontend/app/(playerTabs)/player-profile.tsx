@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, View, ActivityIndicator } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import * as SecureStore from 'expo-secure-store';
 import { useRouter } from 'expo-router';
+import { useFocusEffect } from '@react-navigation/native';
+import { trackPlayerEvent } from '../../src/utils/trackPlayerEvent';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -25,51 +27,56 @@ export default function PlayerProfileScreen() {
     ageGroup: null,
   });
 
-  useEffect(() => {
-    async function loadProfile() {
-      try {
-        const storedFirstName =
-          (await SecureStore.getItemAsync('playerFirstName')) ?? '';
-        const storedLastName =
-          (await SecureStore.getItemAsync('playerLastName')) ?? '';
-        const token = await SecureStore.getItemAsync('token');
+  const loadProfile = useCallback(async () => {
+    try {
+      setLoading(true);
 
-        setProfile((prev) => ({
-          ...prev,
-          firstName: storedFirstName,
-          lastName: storedLastName,
-        }));
+      const storedFirstName =
+        (await SecureStore.getItemAsync('playerFirstName')) ?? '';
+      const storedLastName =
+        (await SecureStore.getItemAsync('playerLastName')) ?? '';
+      const token = await SecureStore.getItemAsync('token');
 
-        if (!API_URL || !token) {
-          setLoading(false);
-          return;
-        }
+      setProfile((prev) => ({
+        ...prev,
+        firstName: storedFirstName,
+        lastName: storedLastName,
+      }));
 
-        const res = await fetch(`${API_URL}/player/profile`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        const data = await res.json();
-
-        if (res.ok) {
-          setProfile({
-            firstName: data.firstName ?? storedFirstName,
-            lastName: data.lastName ?? storedLastName,
-            teamName: data.teamName ?? '',
-            ageGroup: data.ageGroup ?? null,
-          });
-        }
-      } catch (e) {
-        console.log('Profile load error:', e);
-      } finally {
+      if (!API_URL || !token) {
         setLoading(false);
+        return;
       }
-    }
 
-    loadProfile();
+      const res = await fetch(`${API_URL}/player/profile`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        setProfile({
+          firstName: data.firstName ?? storedFirstName,
+          lastName: data.lastName ?? storedLastName,
+          teamName: data.teamName ?? '',
+          ageGroup: data.ageGroup ?? null,
+        });
+      }
+    } catch (e) {
+      console.log('Profile load error:', e);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void trackPlayerEvent('profile_opened', 'player-profile');
+      void loadProfile();
+    }, [loadProfile]),
+  );
 
   async function logoutPlayer() {
     setLogoutLoading(true);

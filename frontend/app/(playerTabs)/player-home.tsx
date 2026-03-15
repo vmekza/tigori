@@ -20,6 +20,7 @@ import Svg, {
   Text as SvgText,
   Image as SvgImage,
 } from 'react-native-svg';
+import { trackPlayerEvent } from '@/src/utils/trackPlayerEvent';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -363,6 +364,7 @@ export default function PlayerHomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      void trackPlayerEvent('home_opened', 'player-home');
       loadHome();
     }, [loadHome]),
   );

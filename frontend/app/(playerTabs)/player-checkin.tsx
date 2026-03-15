@@ -11,6 +11,7 @@ import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useFocusEffect } from '@react-navigation/native';
 import { AppText } from '@/components/ui/AppText';
+import { trackPlayerEvent } from '@/src/utils/trackPlayerEvent';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -137,7 +138,14 @@ export default function PlayerCheckinScreen() {
     };
   }, [router]);
 
-  useFocusEffect(checkTodayStatus);
+  // useFocusEffect(checkTodayStatus);
+
+  useFocusEffect(
+    useCallback(() => {
+      void trackPlayerEvent('checkin_opened', 'player-checkin');
+      return checkTodayStatus();
+    }, [checkTodayStatus]),
+  );
 
   const canSave = useMemo(() => {
     return (

@@ -3,6 +3,7 @@ import { AvatarState, type SkillKey } from '../models/AvatarState';
 import { calculateEggStage, calculateLevel } from '../utils/progress';
 import { logEvent } from '../utils/logger';
 import { Player } from '../models/Player';
+import { trackPlayerEvent } from './analyticsService';
 
 const EGG_COST_TO_HATCH = 30;
 
@@ -185,6 +186,11 @@ export async function spendEggPoints(params: {
       logEvent('info', 'avatar_hatched', {
         playerId,
         eggSpent: state.eggSpent,
+      });
+      await trackPlayerEvent({
+        playerId,
+        eventType: 'avatar_hatched',
+        source: 'backend',
       });
     }
   }
