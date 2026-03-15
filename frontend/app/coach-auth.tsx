@@ -115,7 +115,6 @@ export default function CoachAuthScreen() {
           <TextInput
             value={name}
             onChangeText={setName}
-            placeholder='Your name'
             className='bg-white rounded-2xl px-4 py-4'
           />
         </View>
