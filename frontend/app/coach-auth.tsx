@@ -126,7 +126,6 @@ export default function CoachAuthScreen() {
         <TextInput
           value={email}
           onChangeText={setEmail}
-          placeholder='coach@email.com'
           autoCapitalize='none'
           keyboardType='email-address'
           className='bg-white rounded-2xl px-4 py-4'
@@ -139,7 +138,6 @@ export default function CoachAuthScreen() {
         <TextInput
           value={password}
           onChangeText={setPassword}
-          placeholder='Min 8 characters'
           secureTextEntry
           className='bg-white rounded-2xl px-4 py-4'
         />
