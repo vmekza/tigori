@@ -59,47 +59,6 @@ playerRoutes.post(
   }),
 );
 
-// frontend analytics events
-playerRoutes.post(
-  '/analytics/event',
-  asyncHandler(async (req, res) => {
-    const playerId = String((req as any).playerId);
-    const teamId = String((req as any).teamId);
-
-    const { eventType, screen, meta } = req.body as {
-      eventType?: string;
-      screen?: string;
-      meta?: Record<string, unknown>;
-    };
-
-    const allowed = [
-      'home_opened',
-      'checkin_opened',
-      'stats_opened',
-      'profile_opened',
-    ];
-
-    if (!eventType || !allowed.includes(eventType)) {
-      return res.status(400).json({ error: 'Invalid eventType' });
-    }
-
-    await trackPlayerEvent({
-      playerId,
-      teamId,
-      eventType: eventType as
-        | 'home_opened'
-        | 'checkin_opened'
-        | 'stats_opened'
-        | 'profile_opened',
-      source: 'frontend',
-      screen,
-      meta,
-    });
-
-    return res.status(201).json({ ok: true });
-  }),
-);
-
 // egg pick
 playerRoutes.post(
   '/egg',

@@ -131,7 +131,6 @@ export default function PlayerCreateProfileScreen() {
           onChangeText={(t) => setPinConfirm(t.replace(/\D/g, ''))}
           keyboardType='number-pad'
           maxLength={4}
-          placeholder='••••'
           className='bg-white rounded-2xl px-4 py-4'
           returnKeyType='done'
           secureTextEntry

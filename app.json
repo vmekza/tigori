@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "a62a5b55-0775-4f38-a950-33578f342146"
+      }
+    },
+    "android": {
+      "package": "com.vmekza.tigori"
+    }
+  }
+}
