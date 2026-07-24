@@ -11,15 +11,20 @@ Players complete short daily check-ins, earn points and develop their avatar. Co
 
 ## Screenshots
 
+### Player app
+
 <p align="center">
   <img src="docs/screenshots/player-home.png" width="180" alt="Player home screen">
   <img src="docs/screenshots/check-in.png" width="180" alt="Daily check-in screen">
-  <img src="docs/screenshots/player-stats.png" width="180" alt="Player stats screen">
+  <img src="docs/screenshots/player-stats.png" width="180" alt="Player statistics screen">
 </p>
+
+### Coach app
 
 <p align="center">
   <img src="docs/screenshots/coach-dashboard.png" width="180" alt="Coach dashboard screen">
   <img src="docs/screenshots/team-wellbeing.png" width="180" alt="Team wellbeing screen">
+  <img src="docs/screenshots/player-detail-stats.jpg" width="180" alt="Individual player statistics screen for coach">
 </p>
 
 ## Main features
@@ -35,7 +40,8 @@ Players complete short daily check-ins, earn points and develop their avatar. Co
 
 - Create teams and generate join codes
 - View team and player check-in activity
-- Review wellbeing statistics
+- Review team wellbeing signals
+- Open individual player statistics
 - Identify players who may need attention
 
 ## Tech stack
@@ -43,6 +49,13 @@ Players complete short daily check-ins, earn points and develop their avatar. Co
 **Mobile:** React Native, Expo, TypeScript, Expo Router, NativeWind
 
 **Backend:** Node.js, Express, TypeScript, MongoDB, Mongoose, JWT
+
+## Documentation
+
+- [Product logic](docs/product-logic.md)
+- [User flows](docs/user-flows.md)
+- [Roadmap](docs/roadmap.md)
+- [Feature ideas](docs/feature-ideas.md)
 
 ## Run locally
 
