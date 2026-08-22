@@ -7,7 +7,7 @@ Players complete short daily check-ins, earn points and develop their avatar. Co
 ## Demo and installation
 
 - [Watch demo video](https://vimeo.com/1182267883?fl=ip&fe=ec)
-- [Install Android build](https://expo.dev/accounts/vmekza/projects/tigori/builds/44a49827-9046-48c3-8532-ee39a9c06f14)
+- [Install Android build](https://expo.dev/accounts/vmekza/projects/tigori/builds/fd1669f7-4f5b-4ccb-a238-057340eedb85)
 
 ## Screenshots
 
